@@ -192,6 +192,18 @@ static void test_the_minute_after_a_shot_too_then_every_10_seconds() {
     TEST_ASSERT_EQUAL_STRING("Brew, 10 s, target", m.lines[0].substr(0, 18).c_str());
 }
 
+static void test_a_lost_link_ends_the_line() {
+    Machine m;
+    m.run(3, SHOT);
+    TEST_ASSERT_EQUAL_size_t(0, m.lines.size());
+    const char *line = m.log.flush();
+    TEST_ASSERT_NOT_NULL(line);
+    TEST_ASSERT_EQUAL_STRING("Brew on, 1 s", std::string(line).substr(0, 12).c_str());
+    TEST_ASSERT_NULL(m.log.flush());
+    m.run(6, SHOT);
+    TEST_ASSERT_EQUAL_size_t(1, m.lines.size());
+}
+
 static void test_standby_is_read_once_a_minute() {
     Machine m;
     m.run(3600, OFF);
@@ -269,6 +281,7 @@ int main(int, char **) {
     RUN_TEST(test_the_command_is_found_among_other_characters);
     RUN_TEST(test_a_shot_is_read_every_second);
     RUN_TEST(test_the_minute_after_a_shot_too_then_every_10_seconds);
+    RUN_TEST(test_a_lost_link_ends_the_line);
     RUN_TEST(test_standby_is_read_once_a_minute);
     RUN_TEST(test_a_line_of_readings_fits_the_log);
     RUN_TEST(test_warnings_and_errors_are_picked_also_in_pieces);

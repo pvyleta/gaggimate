@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <ctime>
 #include <display/core/Controller.h>
-#include <display/core/ProfileManager.h>
+#include <display/core/process/BrewProcess.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <freertos/task.h>
@@ -235,8 +235,11 @@ size_t DisplayLog::write(uint64_t from, uint64_t to) {
 
 void DisplayLog::logMachine(unsigned long now) {
     static constexpr const char *MODES[] = {"Standby", "Brew", "Steam", "Water", "Grind"};
-    if (!_controller->getClientController()->isConnected())
-        return; // the readings are old
+    if (!_controller->getClientController()->isConnected()) {
+        if (const char *line = _machine.flush()) // what comes after the loss is old
+            ESP_LOGI(LOG_TAG, "%s", line);
+        return;
+    }
     const int mode = _controller->getMode();
     const gm::MachineReading reading = {mode >= 0 && mode < 5 ? MODES[mode] : "Other mode",
                                         mode == MODE_STANDBY,
@@ -255,9 +258,16 @@ void DisplayLog::logMachine(unsigned long now) {
 // What a shot, a flush or a cooling runs with. The readings alone do not tell why the heater or the pump did what it did.
 void DisplayLog::logStart() {
     const Settings &settings = _controller->getSettings();
-    ESP_LOGI(LOG_TAG, "Brew starts: profile %s, heater gains %s, pump %s, offset %d C",
-             _controller->getProfileManager()->getSelectedProfile().label.c_str(), settings.getPid().c_str(),
-             settings.getPumpModelCoeffs().c_str(), settings.getTemperatureOffset());
+    String profile = "?";
+    {
+        // Not the selected profile: a flush and a cooling have their own
+        std::lock_guard<std::recursive_mutex> guard(_controller->getProcessLock());
+        Process *process = _controller->getProcess();
+        if (process != nullptr && process->getType() == MODE_BREW)
+            profile = static_cast<BrewProcess *>(process)->profile.label;
+    }
+    ESP_LOGI(LOG_TAG, "Brew starts: profile %s, heater gains %s, pump %s, offset %d C", profile.c_str(),
+             settings.getPid().c_str(), settings.getPumpModelCoeffs().c_str(), settings.getTemperatureOffset());
 }
 
 void DisplayLog::watchState(unsigned long now) {

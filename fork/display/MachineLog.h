@@ -66,6 +66,12 @@ class MachineLog {
         return ++count >= PER_LINE ? finish() : nullptr;
     }
 
+    // The readings that wait for a full line, or nullptr: when the controller's link is lost.
+    const char *flush() {
+        sampled = false;
+        return count > 0 ? finish() : nullptr;
+    }
+
   private:
     bool sampled = false;
     bool ran = false;

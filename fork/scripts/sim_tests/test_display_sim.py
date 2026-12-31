@@ -720,7 +720,7 @@ class DisplayLogTests(SimTestCase):
         _status, _headers, log = self.m.http("GET", f"/api/display/log?since={headers['X-Log-Next']}")
         reading = rb" [\d.]+/\d+/[\d.]+/\d+/[\d.]+"
         for part in (
-            rb"Brew starts: profile .+, heater gains [\d.,]+, pump [\d.,]+, offset \d+ C",
+            rb"Brew starts: profile Flush, heater gains [\d.,]+, pump [\d.,]+, offset \d+ C",
             rb"Brew on, 1 s, target [\d.]+ \([\d.]+\), C/heater/bar/pump/ml/s:(" + reading + rb")+\n",
             rb"Brew ends: [\d.]+ ml pumped",
             rb"Brew, 1 s, target",
