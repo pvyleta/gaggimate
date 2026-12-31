@@ -76,9 +76,22 @@ def simulator_program():
     return os.path.join(os.path.abspath(workspace), "build", env, "program")
 
 
-def free_port():
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        return server.getsockname()[1]
+class SimulatorStopped(RuntimeError):
+    """Somebody stopped the simulator (sim.sh stop): it ended without a crash, and not by our own stop()."""
+
+
+def ended(process, when):
+    kind = SimulatorStopped if process.returncode in (0, -signal.SIGTERM) else RuntimeError
+    return kind(f"the simulator ended with exit status {process.returncode} {when}")
+
+
+def reserve_port():
+    """A socket on a free port, for as long as it is open: only a socket that allows it, as the simulator's does, can
+    listen there meanwhile."""
+    reserved = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    reserved.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    reserved.bind(("", 0))
+    return reserved
 
 
 def port_answers(timeout=1.0, port=PORT):
@@ -122,7 +135,7 @@ def start_simulator(program, folder, log_path, start_timeout, settings=None, env
     while not port_answers(port=port):
         if process.poll() is not None:
             print(tail(log_path), file=sys.stderr)
-            raise RuntimeError(f"the simulator ended with exit status {process.returncode} before it answered")
+            raise ended(process, "before it answered")
         if time.monotonic() > deadline:
             stop(process)
             raise RuntimeError(f"the simulator did not answer on port {port} within {start_timeout} s")
@@ -147,7 +160,7 @@ def wait_for_update_at_start(process, timeout, port=PORT):
         if UPDATE_AT_START_DONE in text:
             return
         if process.poll() is not None:
-            raise RuntimeError(f"the simulator ended with exit status {process.returncode} during the update at start")
+            raise ended(process, "during the update at start")
         if time.monotonic() > deadline:
             raise RuntimeError(f"no {UPDATE_AT_START_DONE!r} in the controller log within {timeout:.0f} s:\n{text}")
         time.sleep(0.05)
@@ -191,7 +204,10 @@ def run_tests(tests, args):
 
 def run_part(args):
     """In a process of its own: one part, on a new simulator."""
-    port = free_port() if args.target == "fork" else PORT  # upstream's simulator has only the one
+    port = PORT  # upstream's simulator has only this one
+    if args.target == "fork":
+        reserved = reserve_port()  # until this process ends
+        port = reserved.getsockname()[1]
     # Before the simulator starts: its clock runs on while Python imports the tests.
     tests = load_tests(args.target, args.patterns, port)[args.part]
     if skipped_whole(tests):
@@ -216,7 +232,8 @@ def run_part(args):
         process = start_simulator(simulator_program(), folder, log_path, args.start_timeout, settings, environment,
                                   port=port)
     except RuntimeError as e:
-        sys.exit(f"run_suite.py: {e}; its output: {log_path}")
+        print(f"run_suite.py: {e}; its output: {log_path}", file=sys.stderr)
+        return STOPPED if isinstance(e, SimulatorStopped) else 1
     passed = stopped = False
     try:
         if args.target == "fork" and args.part not in boot:
@@ -229,6 +246,7 @@ def run_part(args):
             stopped = process.returncode in (0, -signal.SIGTERM)  # not a crash
     except RuntimeError as e:
         print(f"run_suite.py: {e}", file=sys.stderr)
+        stopped = isinstance(e, SimulatorStopped)
     finally:
         stop(process)
     if passed:
