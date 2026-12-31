@@ -124,6 +124,19 @@ test('says so when the machine ignores the start', async ({ page, machine }) => 
   await expect(startButton(page)).toBeEnabled();
 });
 
+test('says how a run ended that was over before the page saw it', async ({ page, machine }) => {
+  await page.clock.install();
+  await open(page, machine);
+  machine.handlers['req:cool:cold'] = () => {
+    ends(machine, 4, 93);
+    return null;
+  };
+  await startButton(page).click();
+  await expect(card(page).getByText('Cooling stopped, tank low. Close the wand.')).toBeVisible();
+  await page.clock.fastForward(5_500);
+  await expect(card(page).getByText('Cooling stopped, tank low. Close the wand.')).toBeVisible();
+});
+
 test('the cooling to brew temperature is not shown as this one', async ({ page, machine }) => {
   await open(page, machine);
   machine.report({ ct: 120, bg: { ...RUNNING, cg: 93 }, process: COOLING });

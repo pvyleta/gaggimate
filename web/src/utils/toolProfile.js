@@ -9,6 +9,8 @@ export const CALIBRATION_PROFILE_ID = 'pump-flow-calibration';
 export const SETUP_PROFILE_ID = 'pump-flow-calibration-setup';
 export const RUN_PROFILE_ID = 'pump-flow-calibration-run';
 export const TUBE_FILL_PROFILE_ID = 'tube-fill';
+// Up to v1.10.0 the page ran the cooling below 50 °C on this one: an update may find it still selected.
+const OLD_COOLING_PROFILE_ID = 'boiler-cooling';
 
 // The module has the same list: PROFILE_IDS in fork/display/ToolRunCleanup.h.
 export const TOOL_PROFILE_IDS = new Set([
@@ -16,6 +18,7 @@ export const TOOL_PROFILE_IDS = new Set([
   SETUP_PROFILE_ID,
   RUN_PROFILE_ID,
   TUBE_FILL_PROFILE_ID,
+  OLD_COOLING_PROFILE_ID,
 ]);
 export const isToolProfile = id => TOOL_PROFILE_IDS.has(id);
 

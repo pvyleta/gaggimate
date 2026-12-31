@@ -31,6 +31,13 @@ void test_every_tools_profile_says_what_it_does() {
     TEST_ASSERT_TRUE(tool_run::toolOf("espresso") == Tool::None);
 }
 
+void test_the_old_cooling_profile_is_still_put_back_but_no_tool() {
+    Cleanup c;
+    c.selected("boiler-cooling", 0); // as found at the start after an update
+    TEST_ASSERT_TRUE(c.due(true, WAIT));
+    TEST_ASSERT_TRUE(tool_run::toolOf("boiler-cooling") == tool_run::Tool::None);
+}
+
 void test_the_wait_starts_when_the_run_ends() {
     Cleanup c;
     c.selected("tube-fill", 0);
@@ -79,6 +86,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_a_tools_profile_left_selected_is_due_after_the_wait);
     RUN_TEST(test_every_tools_profile_says_what_it_does);
+    RUN_TEST(test_the_old_cooling_profile_is_still_put_back_but_no_tool);
     RUN_TEST(test_the_wait_starts_when_the_run_ends);
     RUN_TEST(test_the_page_that_puts_it_back_in_time_leaves_nothing_to_do);
     RUN_TEST(test_the_next_run_of_a_tool_starts_the_wait_again);

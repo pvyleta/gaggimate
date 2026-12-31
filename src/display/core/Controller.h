@@ -300,7 +300,9 @@ class Controller {
     CoolingState coolingStateLocked() const;
     bool canCoolToColdLocked() const;
     bool startCoolingProcess(bool toCold);
-    std::atomic<bool> standbyAfterCooling{false}; // set while a cooling to cold runs, for however it ends
+    // Set while a cooling to cold runs, for however it ends. Nothing else starts until Standby is selected.
+    std::atomic<bool> standbyAfterCooling{false};
+    void selectStandbyAfterCooling();
     bool updateCoolingLocked();
     void rememberBrewAsk();
     bool takeBrewAsk();

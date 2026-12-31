@@ -1227,6 +1227,10 @@ void Controller::startProcessLocked(std::unique_ptr<Process> process, std::vecto
     if (isActiveLocked() || !isReady()) {
         return;
     }
+#ifdef GM_BREW_GUARD
+    if (standbyAfterCooling)
+        return;
+#endif
     processCompleted = false;
 #ifdef GM_BREW_GUARD
     cooling.stopped(millis());
@@ -1612,11 +1616,27 @@ void Controller::startCooling(bool toCold) {
     }
     if (!startCoolingProcess(toCold)) {
         // Refused in between: Brew would heat the boiler. Another process that started meanwhile keeps its mode.
-        if (leftOtherMode && mode == MODE_BREW && !isActive())
-            setMode(MODE_STANDBY);
+        if (leftOtherMode) {
+            {
+                std::lock_guard<std::recursive_mutex> guard(processMutex);
+                if (!isActiveLocked())
+                    standbyAfterCooling = true;
+            }
+            selectStandbyAfterCooling();
+        }
         return;
     }
     ESP_LOGI(LOG_TAG, "Cooling the boiler from %.1f C through the steam wand", currentTemp);
+}
+
+// Brew would heat the boiler again. A mode picked meanwhile stays. The flag falls last: until then startProcessLocked()
+// refuses, so that no flush runs on into Standby.
+void Controller::selectStandbyAfterCooling() {
+    if (!standbyAfterCooling)
+        return;
+    if (mode == MODE_BREW)
+        setMode(MODE_STANDBY);
+    standbyAfterCooling = false;
 }
 
 bool Controller::startCoolingProcess(bool toCold) {
@@ -1995,9 +2015,7 @@ void Controller::deactivate() {
 // Runs for every ended process, stopped by hand or finished on its own: stop command, tare, then relax once they are ACKed.
 void Controller::afterDeactivate() {
 #ifdef GM_BREW_GUARD
-    // Before the next command: Brew would heat the boiler again. A mode picked meanwhile stays.
-    if (standbyAfterCooling.exchange(false) && mode == MODE_BREW)
-        setMode(MODE_STANDBY);
+    selectStandbyAfterCooling(); // before the next command
 #endif
     updateControl();
     bool shot;

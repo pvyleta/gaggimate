@@ -17,6 +17,8 @@ constexpr const char *PROFILE_IDS[] = {
     "pump-flow-calibration-setup",
     "pump-flow-calibration-run",
     "tube-fill",
+    // Up to v1.10.0 the web UI ran the cooling below 50 C on this one: an update may find it still selected.
+    "boiler-cooling",
 };
 
 inline bool isToolProfile(const std::string &id) {
@@ -34,6 +36,8 @@ inline Tool toolOf(const std::string &id) {
         return Tool::None;
     if (id == "tube-fill")
         return Tool::TubeFill;
+    if (id == "boiler-cooling")
+        return Tool::None; // no tool runs it any more
     return Tool::Calibration;
 }
 

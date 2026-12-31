@@ -35,19 +35,31 @@ export default function BoilerCooling() {
   const [start, setStart] = useState('none'); // 'sent' until the run shows, 'ignored' when it did not
 
   useEffect(() => {
-    if (running) setStart('none');
-  }, [running]);
+    // A run can also end before the page has seen it run.
+    if (running || result !== 'none') setStart('none');
+  }, [running, result]);
   useEffect(() => {
     if (start !== 'sent') return undefined;
-    const timer = setTimeout(() => setStart('ignored'), START_SHOWS_MS);
+    const timer = setTimeout(
+      () => setStart(now => (now === 'sent' ? 'ignored' : now)),
+      START_SHOWS_MS,
+    );
     return () => clearTimeout(timer);
   }, [start]);
 
-  const startCooling = () => {
-    apiService.send({ tp: 'req:cool:cold' });
-    setStart('sent');
+  // The socket can be closed already while the app still counts as connected.
+  const send = message => {
+    try {
+      apiService.send(message);
+      return true;
+    } catch {
+      return false;
+    }
   };
-  const stop = () => apiService.send({ tp: 'req:process:deactivate' });
+  const startCooling = () => {
+    setStart(send({ tp: 'req:cool:cold' }) ? 'sent' : 'ignored');
+  };
+  const stop = () => send({ tp: 'req:process:deactivate' }); // not sent: the button stays
 
   const starting = start === 'sent';
   const alreadyCool = temperature > 0 && temperature <= COLD_C;
