@@ -79,6 +79,17 @@ template <typename Error> bool latchUnlessLatched(Error &error, size_t fault) {
     }
 }
 
+// Sends `sent`, a change of `error` the caller has just stored, then the current error for as long as it is not the one
+// last sent. A fault that another task latches between the store and the send reports itself first, and the older value
+// sent after it would clear it on the display. One latched after the last load here reports itself after this.
+template <typename Error, typename Send> void reportChange(const Error &error, size_t sent, Send send) {
+    send(sent);
+    for (size_t current = error.load(); current != sent; current = error.load()) {
+        send(current);
+        sent = current;
+    }
+}
+
 } // namespace latch_hold
 
 #endif // LATCHHOLD_H

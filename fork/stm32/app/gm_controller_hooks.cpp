@@ -219,7 +219,7 @@ void GmControllerHooks::checkPressureReading(GaggiMateController &c) {
         ESP_LOGI(c.LOG_TAG, "Pressure readings back for %lu ms: error %d cleared",
                  static_cast<unsigned long>(pressure_guard::CLEAR_MS), ERROR_CODE_PRESSURE_SENSOR);
     }
-    c._comms.sendError(static_cast<int>(to));
+    latch_hold::reportChange(c.errorState, to, [&c](size_t error) { c._comms.sendError(static_cast<int>(error)); });
 }
 
 // Zero-cross watchdog trip (T-71, faults-and-watchdog.md 6): gm_zero_cross.h found the edges gone with the pump on, and
