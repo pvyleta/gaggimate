@@ -192,6 +192,18 @@ static void test_the_minute_after_a_shot_too_then_every_10_seconds() {
     TEST_ASSERT_EQUAL_STRING("Brew, 10 s, target", m.lines[0].substr(0, 18).c_str());
 }
 
+static void test_a_new_target_starts_a_new_line() {
+    Machine m;
+    m.run(3, SHOT);
+    gm::MachineReading warmer = SHOT;
+    warmer.targetC = 96.0f;
+    warmer.setpointC = 102.0f;
+    m.run(7, warmer);
+    TEST_ASSERT_EQUAL_size_t(2, m.lines.size());
+    TEST_ASSERT_EQUAL_STRING("target 93.0 (99.0)", m.lines[0].substr(14, 18).c_str());
+    TEST_ASSERT_EQUAL_STRING("target 96.0 (102.0)", m.lines[1].substr(14, 19).c_str());
+}
+
 static void test_a_lost_link_ends_the_line() {
     Machine m;
     m.run(3, SHOT);
@@ -281,6 +293,7 @@ int main(int, char **) {
     RUN_TEST(test_the_command_is_found_among_other_characters);
     RUN_TEST(test_a_shot_is_read_every_second);
     RUN_TEST(test_the_minute_after_a_shot_too_then_every_10_seconds);
+    RUN_TEST(test_a_new_target_starts_a_new_line);
     RUN_TEST(test_a_lost_link_ends_the_line);
     RUN_TEST(test_standby_is_read_once_a_minute);
     RUN_TEST(test_a_line_of_readings_fits_the_log);

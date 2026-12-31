@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -49,8 +50,8 @@ class MachineLog {
         const uint32_t every = ran ? RUNNING_MS : now.standby ? STANDBY_MS : ON_MS;
         if (sampled && now.mode == mode && now.running == running && nowMs - sampledMs < every)
             return nullptr;
-        // Readings at two rates do not share a line
-        if (count > 0 && every != everyMs)
+        // The line has one rate and one pair of targets
+        if (count > 0 && (every != everyMs || differs(now.targetC, targetC) || differs(now.setpointC, setpointC)))
             return finish();
         sampled = true;
         sampledMs = nowMs;
@@ -83,6 +84,8 @@ class MachineLog {
     size_t length = 0;
     char samples[180] = "";
     char line[250] = "";
+
+    static bool differs(float a, float b) { return std::fabs(a - b) >= 0.05f; } // the line shows one decimal
 
     const char *finish() {
         std::snprintf(line, sizeof(line), "%s%s, %lu s, target %.1f (%.1f), C/heater/bar/pump/ml/s:%s", mode,
