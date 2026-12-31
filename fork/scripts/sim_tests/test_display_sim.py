@@ -1996,7 +1996,7 @@ class DrinksHomeTests(DrinksScreenTest):
         self.sheet("backflush")
         self.post("/sim/boiler?temp=120&hold=1")
         time.sleep(2)
-        gm.screen_wait_text(self.m, "The boiler is too hot.")
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "The boiler is too hot."), "the question does not say why")
         self.tap(358, 186)  # Start: nothing, and nothing later
         self.assert_stays_idle()
         self.assertEqual(self.m.status()["profile"], drink_profile)
@@ -2037,7 +2037,7 @@ class DrinksHomeTests(DrinksScreenTest):
                 self.assertFalse([t for t in texts if "Nodrink" in t], texts)
                 self.tap(*self.STOP)
                 self.wait(["process.active==false"], 10, "the end")
-                gm.screen_wait_text(self.m, "Nodrink")
+                self.assertIsNotNone(gm.screen_wait_text(self.m, "Nodrink"), "no drinks after it")
 
     def test_the_sheet_without_a_grinder(self):
         relay = self.get_json("/api/settings")["altRelayFunction"]
