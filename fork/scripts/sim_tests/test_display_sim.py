@@ -1,7 +1,7 @@
 """Black-box tests of the display firmware, run against upstream's desktop simulator (display-sim, sim/README.md).
 
 They talk to the simulator the way the web UI and fork/scripts/bench/gm.py talk to the module: HTTP and the /ws WebSocket.
-The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), which runs on a real clock, so
+The controller behind the simulator is upstream's mock (sim/comms/MockController.cpp), so
 the tests check what happens and ranges, never exact readings.
 
 Two kinds of test (T-85):

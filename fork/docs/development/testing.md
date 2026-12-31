@@ -174,18 +174,20 @@ build, then queue for up to 30 minutes (`run --wait SECONDS` changes that; 0 doe
 
 `bash fork/scripts/sim.sh test` (in the background, about 2 minutes) builds, waits for its turn, and runs the tests in
 `fork/scripts/sim_tests/`; it exits non-zero if one fails, and then keeps the folder with that simulator's `sim.log`.
-After `--` it passes `-k PATTERN`, `-v`, `-f`, `--jobs N` and `--speed X` on to the test runner (`run_suite.py`). CI's
+After `--` it passes `-k PATTERN`, `-v`, `-f`, `--jobs N` and `--real-clock` on to the test runner (`run_suite.py`). CI's
 `sim` job runs the same tests.
 
 - Each test class and each `boot_*.py` file gets a simulator of its own, on an empty state in a temporary folder (not the
-  checkout's `sim_data/`). Eight run at a time, each on a free port.
-- Their clocks run 8 times as fast as the PC's. In a test, `import simtime as time`: `time.sleep(1)` is then a second
-  of the simulator's. A test that fails only on the fast clock passes with `--speed 1`: give it a wait for what it looks
-  for, in place of a fixed sleep.
-- With `--upstream` one simulator runs at a time, at the PC's speed: upstream's has neither setting.
+  checkout's `sim_data/`). One runs per CPU at a time, each on a free port.
+- Their clocks are mocked: the simulator's time stands still until a test waits, and then moves by exactly that wait. In a
+  test, `import simtime as time`: `time.sleep(1)` lets the simulator run a second, in a few milliseconds of the PC's. A
+  loop that neither waits nor calls `self.m` never ends.
+- The simulator's time of day starts at 10:08 UTC on 2026-01-05.
+- With `--upstream` one simulator runs at a time, on the PC's clock: upstream's has neither setting. `--real-clock` puts
+  the fork's simulators on the PC's clock too, still one per CPU.
 
-The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. Since the mock runs on
-a real clock, they check what happens and ranges, never exact readings. There are two kinds:
+The tests talk to the simulator as the web UI and `gm.py` talk to the module, over HTTP and `/ws`. The machine
+behind it is a mock, so they check what happens and ranges, never exact readings. There are two kinds:
 
 - **Upstream's behaviour**, the default: it must hold on upstream's firmware and on the fork's alike.
 - **The fork's features**, marked `@fork_only`: skipped when the target is upstream.

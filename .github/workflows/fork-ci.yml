@@ -266,7 +266,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # run_suite.py runs several simulators at a time, on clocks faster than the runner's (#656).
+    # run_suite.py runs several simulators at a time, on mocked clocks (#656).
     strategy:
       fail-fast: false
       matrix:

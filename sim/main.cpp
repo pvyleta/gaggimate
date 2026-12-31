@@ -19,6 +19,7 @@
 #endif
 #include <fstream>
 #include <iterator>
+#include <sim_clock.h>
 #include <sim_tasks.h>
 #include <vector>
 
@@ -247,6 +248,7 @@ int main(int argc, char **argv) {
     bool shotTaken = false;
 
     while (!drv->shouldQuit()) {
+        gm_sim_wait_for_go();
         controller.loop();      // connection lifecycle, comms pump, plugins
         controller.loopLogic(); // process + control logic (normally a FreeRTOS task)
 

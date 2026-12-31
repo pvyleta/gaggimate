@@ -1,6 +1,7 @@
 // Host implementation behind the ESPAsyncWebServer shim: a minimal non-blocking
 // HTTP/1.1 + WebSocket (RFC 6455) server, pumped from the simulator main loop.
 #include "ESPAsyncWebServer.h"
+#include "sim_clock.h"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -23,6 +24,11 @@ static std::vector<AsyncWebServer *> g_servers;
 void gm_web_pump() {
     for (auto *s : g_servers)
         s->pump();
+}
+
+void gm_web_poll_fds(std::vector<pollfd> &fds) {
+    for (const auto *s : g_servers)
+        s->pollFds(fds);
 }
 
 static std::vector<std::pair<std::string, ArRequestHandlerFunction>> g_simRoutes;
@@ -164,6 +170,7 @@ void sendWsFrame(int fd, uint8_t opcode, const uint8_t *data, size_t len) {
     sendAll(fd, frame.data(), frame.size());
     if (len)
         sendAll(fd, data, len);
+    gm_sim_message_sent();
 }
 } // namespace
 
@@ -353,6 +360,12 @@ void AsyncWebServer::acceptNew() {
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
         _conns.push_back(Conn{fd});
     }
+}
+
+void AsyncWebServer::pollFds(std::vector<pollfd> &fds) const {
+    fds.push_back({_listenFd, POLLIN, 0});
+    for (const Conn &c : _conns)
+        fds.push_back({c.fd, POLLIN, 0});
 }
 
 void AsyncWebServer::pump() {
