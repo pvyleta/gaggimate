@@ -1829,6 +1829,20 @@ class DrinksHomeTests(DrinksScreenTest):
         self.tap(469, 104)  # Start, on the brew screen that tap opened
         self.wait(["process.active==true"], 5, "the tap, then Start")
 
+    def test_a_saved_order_shows_from_its_first_drink(self):
+        """#682: a row scrolled aside hid the drink that a save had moved to the front."""
+        drinks = [{"id": f"t-{c}", "name": c * 3, "weight": 36} for c in "ABCDE"]
+        self.home(drinks)
+        self.tap(400, 100, 60, 100)  # to the end of the row
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "EEE", exact=True, timeout=5), "the row did not scroll")
+        stored = self.m.request("req:drinks:list", timeout=10)["drinks"]
+        self.assertNotIn("error", save_drinks(self.m, [stored[4], *stored[:4]]))
+        time.sleep(2)
+        ui, _ = gm.screen_capture(self.m)
+        (first,) = gm.screen_find(ui, "EEE", exact=True)
+        self.assertLess(first["x"] + first["w"] / 2, 134, "the new first drink is not in the first column")
+        self.assertGreater(first["w"], 30, "the new first drink is cut off")
+
     def test_the_first_swipe_after_the_warm_up_shows_the_drinks(self):
         """#568: the picture the row slides with was taken while the drinks faded in, and was black."""
         self.home([{"id": f"t-{c}", "name": c.upper(), "weight": 36} for c in "abcde"])
