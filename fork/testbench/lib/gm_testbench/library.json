@@ -1,0 +1,13 @@
+{
+  "name": "gm_testbench",
+  "version": "1.0.0",
+  "description": "Simulated machine under GaggiMate's controller firmware (fork/testbench/README.md)",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "dependencies": {
+    "GaggiMateController": "*"
+  },
+  "build": {
+    "libArchive": false
+  }
+}
