@@ -1,0 +1,49 @@
+name: Tests
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Web unit tests
+        working-directory: web
+        run: |
+          npm ci
+          npm test
+
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO Core
+        run: 'pip install --require-hashes --only-binary :all: -r .github/requirements/platformio.txt'
+      # ota-testbench.yml runs the OTA suites.
+      - name: Firmware unit tests on the host
+        run: pio test -e native -i "test_ota_*"
