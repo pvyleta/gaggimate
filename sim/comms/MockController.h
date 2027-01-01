@@ -14,6 +14,7 @@ class MockController {
     using TofFn = std::function<void(uint32_t distance)>;
 
     void begin();
+    void restart(); // forgets the commands and stops reporting until begin(); the water keeps its heat
     void update();
 
     void setBoiler(const BoilerCommand &c);

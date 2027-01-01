@@ -27,6 +27,8 @@ bool GaggiMateClient::connectToServer() {
 }
 
 void GaggiMateClient::loop() {
+    if (_restarting && (int32_t)(millis() - _restartDoneMs) >= 0)
+        _restarting = false;
     if (_pendingConnect) {
         _pendingConnect = false;
         if (_connCb)
@@ -42,6 +44,28 @@ void GaggiMateClient::loop() {
     }
     if (_connected)
         _mock.update();
+}
+
+void GaggiMateClient::simulateButton(uint8_t index, bool pressed) {
+    if (linkUp() && _buttonCb)
+        _buttonCb(index, pressed);
+}
+
+void GaggiMateClient::simulateRestart(uint32_t downMs) {
+    _restarting = true;
+    _restartDoneMs = millis() + downMs;
+    _pendingConnect = false;
+    _mock.restart();
+    if (_connected) {
+        _connected = false;
+        if (_connCb)
+            _connCb(false);
+    }
+}
+
+void GaggiMateClient::simulateError(int code) {
+    if (linkUp() && _errorCb)
+        _errorCb(code);
 }
 
 gm::Payload GaggiMateClient::buildPing() { return {gm::Payload::Ping}; }

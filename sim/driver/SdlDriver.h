@@ -3,7 +3,9 @@
 // Driver interface the hardware panels use.
 #pragma once
 
+#include <cstdint>
 #include <display/drivers/Driver.h>
+#include <vector>
 
 class SdlDriver : public Driver {
   public:
@@ -22,7 +24,10 @@ class SdlDriver : public Driver {
     // Driven from the simulator main loop (main thread).
     void pumpAndRender(); // poll SDL events + present the LVGL framebuffer
     bool shouldQuit() const;
-    void screenshot(const char *path); // writes a BMP of the current frame
+    bool screenshot(const char *path);    // writes a BMP of the current frame; false if it could not
+    std::vector<uint8_t> screenshotBmp(); // the same BMP in memory; empty if it could not
+    // A touch without the mouse: pressed at (x, y), moved to (toX, toY) and released over the next few frames.
+    void tap(int x, int y, int toX, int toY);
 
   private:
     static SdlDriver *instance;

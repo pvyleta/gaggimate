@@ -76,7 +76,7 @@ class GaggiMateClient {
     void init(const String &deviceName);
     void loop();
 
-    bool isReadyForConnection() const { return _initialized; }
+    bool isReadyForConnection() const { return _initialized && !_restarting; }
     bool connectToServer();
     bool isConnected() const { return _connected; }
     void disconnect() { _connected = false; }
@@ -139,11 +139,12 @@ class GaggiMateClient {
     void onSystemInfo(SystemInfoCallback cb) { _systemInfoCb = std::move(cb); }
     void onSensorData(SensorCallback cb) { _sensorCb = std::move(cb); }
     void onButtonState(ButtonCallback cb) { _buttonCb = std::move(cb); }
-    // Sim only: inject a physical button edge as if the controller board reported it.
-    void simulateButton(uint8_t index, bool pressed) {
-        if (_buttonCb)
-            _buttonCb(index, pressed);
-    }
+    // Sim only: the controller board reports an event. Like a real report, it is lost while the link is down.
+    void simulateButton(uint8_t index, bool pressed);
+    void simulateError(int code); // ERROR_CODE_NONE clears the error
+    // Sim only: the controller restarts. The link drops at once and comes back after downMs, and the controller has
+    // forgotten the boiler, pump and valve commands it was given.
+    void simulateRestart(uint32_t downMs);
     void onAutotuneResult(AutotuneResultCallback cb) { _autotuneResultCb = std::move(cb); }
     void onVolumetricMeasurement(VolumetricCallback cb) { _volumetricCb = std::move(cb); }
     void onScaleMeasurement(ScaleCallback cb) { _scaleCb = std::move(cb); }
@@ -154,11 +155,15 @@ class GaggiMateClient {
     void onError(ErrorCallback cb) { _errorCb = std::move(cb); }
 
   private:
+    bool linkUp() const { return _connected && !_pendingConnect; }
+
     MockController _mock;
 
     bool _initialized = false;
     bool _connected = false;
     bool _pendingConnect = false;
+    bool _restarting = false;
+    uint32_t _restartDoneMs = 0;
     bool _autotunePending = false;
     uint32_t _autotuneDueMs = 0;
 

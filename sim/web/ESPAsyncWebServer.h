@@ -232,3 +232,6 @@ class AsyncWebServer {
 
 // Pump every running AsyncWebServer once (call from the simulator main loop).
 void gm_web_pump();
+
+// A route of the simulator itself (sim/main.cpp), which every server answers before the firmware's own routes.
+void gm_web_sim_route(const char *uri, WebRequestMethod method, ArRequestHandlerFunction handler);

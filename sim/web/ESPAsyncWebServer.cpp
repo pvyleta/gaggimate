@@ -25,6 +25,12 @@ void gm_web_pump() {
         s->pump();
 }
 
+static std::vector<AsyncCallbackWebHandler> g_simRoutes;
+
+void gm_web_sim_route(const char *uri, WebRequestMethod method, ArRequestHandlerFunction handler) {
+    g_simRoutes.push_back({(int)method, uri, std::move(handler)});
+}
+
 // ---- SHA1 + base64 (for the WebSocket handshake) --------------------------
 namespace {
 struct Sha1 {
@@ -209,8 +215,12 @@ static std::string httpReason(int code) {
         return "No Content";
     case 302:
         return "Found";
+    case 400:
+        return "Bad Request";
     case 404:
         return "Not Found";
+    case 405:
+        return "Method Not Allowed";
     case 500:
         return "Internal Server Error";
     default:
@@ -321,7 +331,7 @@ void AsyncWebServer::begin() {
         _listenFd = -1;
         return;
     }
-    fprintf(stderr, "[sim-web] WebUI server on http://localhost:%u/\n", port);
+    fprintf(stderr, "[sim-web] WebUI server on http://127.0.0.1:%u/\n", port);
     g_servers.push_back(this);
 }
 
@@ -551,6 +561,15 @@ bool AsyncWebServer::handleHttp(Conn &c) {
 
 void AsyncWebServer::dispatch(Conn &c, AsyncWebServerRequest &req) {
     std::string path(req._url.c_str());
+    for (auto &r : g_simRoutes) {
+        if (r._uri == path) {
+            if (r._method & req._method)
+                r._handler(&req);
+            else
+                req.send(405, "text/plain", "Method Not Allowed");
+            return;
+        }
+    }
     for (auto &r : _routes) {
         const bool uriMatch = r._prefix ? path.rfind(r._uri, 0) == 0 : r._uri == path;
         if ((r._method == HTTP_ANY || (r._method & req._method)) && uriMatch && (!r._filter || r._filter(&req))) {
