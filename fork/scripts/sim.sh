@@ -189,8 +189,10 @@ own_running_pids() {
 is_run_process() {
     local argv=()
     mapfile -d '' -t argv 2>/dev/null <"/proc/$1/cmdline" || return 1
-    [[ "${argv[0]:-}" == *bash && "${argv[1]:-}" == *sim.sh && "${argv[2]:-}" =~ ^(run|shot|test)$ ]] || return 1
+    [[ "${argv[0]:-}" == *bash && "${argv[1]:-}" == *sim.sh ]] || return 1
     script="${argv[1]}"
+    [[ "${argv[2]:-}" =~ ^--(wide|panel)$ ]] && argv=("${argv[@]:1}")
+    [[ "${argv[2]:-}" =~ ^(run|shot|test)$ ]]
 }
 
 # Prints "PID<tab>STATE<tab>CHECKOUT" for every run, shot or test that stop can still cancel. It is read from the
@@ -199,7 +201,7 @@ is_run_process() {
 # that has started is the simulator itself (exec) and no longer matches.
 queued_runs() {
     local pid parent script root state held
-    for pid in $(pgrep -f 'sim\.sh (run|shot|test)' || true); do
+    for pid in $(pgrep -f 'sim\.sh (--(wide|panel) )?(run|shot|test)' || true); do
         [[ "$pid" != "$$" ]] && is_run_process "$pid" || continue
         # Subshells carry their script's command line: skip this process's own and other runs'.
         parent="$(ps -o ppid= -p "$pid" | tr -d ' ')" || continue
