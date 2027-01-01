@@ -1046,6 +1046,7 @@ void DrinksShot::loop() {
     std::string startName, startProfile;
     const lv_img_dsc_t *startIcon = nullptr;
     bool running = false;
+    bool toolRuns = false;
     bool grinding = false, grindByWeight = false;
     float grindGrams = 0.0f, grindTarget = 0.0f;
     uint32_t grindElapsedMs = 0;
@@ -1057,8 +1058,9 @@ void DrinksShot::loop() {
         Process *process = current != nullptr || !_trackedRun ? current : _controller->getLastProcess();
         auto *bp = process != nullptr && process->getType() == MODE_BREW ? static_cast<BrewProcess *>(process) : nullptr;
         // A pump tool's run (#645) shows with the cleaning programs, though a calibration's is no utility profile.
-        running = bp != nullptr && process == current && bp->isActive() && !bp->profile.utility &&
-                  !tool_run::isToolProfile(bp->profile.id.c_str());
+        const bool brews = bp != nullptr && process == current && bp->isActive();
+        toolRuns = brews && tool_run::isToolProfile(bp->profile.id.c_str());
+        running = brews && !bp->profile.utility && !toolRuns;
         // A drink that grinds first (#424) grinds in brew mode; its grind shows here, upstream's grind screen does not.
         if (current != nullptr && current->getType() == MODE_GRIND && current->isActive() &&
             _controller->getMode() == MODE_BREW) {
@@ -1148,9 +1150,9 @@ void DrinksShot::loop() {
         // The cup full to the top, drawn whole by LVGL: the last pushes covered only the band around the moving level.
         lv_obj_invalidate(_coffee);
     }
-    // A steam drink switches to steam as its shot ends; its summary stays.
+    // A steam drink switches to steam as its shot ends; its summary stays. A pump tool's run has its Stop on the screen below.
     const int mode = _controller->getMode();
-    if (_view != View::Hidden && ((mode != MODE_BREW && mode != MODE_STEAM) || _controller->isErrorState())) {
+    if (_view != View::Hidden && (toolRuns || (mode != MODE_BREW && mode != MODE_STEAM) || _controller->isErrorState())) {
         show(View::Hidden);
         return;
     }

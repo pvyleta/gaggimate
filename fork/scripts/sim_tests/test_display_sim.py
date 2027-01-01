@@ -1787,8 +1787,13 @@ class DrinksScreenTest(SimTestCase):
 class DrinksToolRunTests(DrinksScreenTest):
     """#645: a pump tool of the web UI (web/src/utils/toolProfile.js) says what runs, and shows no drink."""
 
-    def run_tool(self, profile_id, label, utility, shown, picture, seconds=60):
-        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+    def run_tool(self, profile_id, label, utility, shown, picture, seconds=60, after_shot=False):
+        if after_shot:
+            self.brew()
+            self.stop()
+            self.assertIsNotNone(gm.screen_wait_text(self.m, "Graph", timeout=5), "the shot has no summary")
+        else:
+            self.home([{"id": "t-a", "name": "A", "weight": 36}])
         previous = self.default_profile()["id"]
         profile = {"id": profile_id, "label": label, "type": "pro", "temperature": 20, "utility": utility, "phases": [
             {"name": "Measure 1 bar", "phase": "brew", "valve": 0, "duration": seconds, "temperature": 0,
@@ -1818,6 +1823,17 @@ class DrinksToolRunTests(DrinksScreenTest):
         ui = gm.screen_wait_text(self.m, "Calibration run ended", timeout=20)
         self.assertIsNotNone(ui, "the run's end is not named")
         self.assertEqual(gm.screen_find(ui, "Graph"), [], "a shot's summary shows")
+
+    def test_a_calibration_stopped_by_hand_has_ended(self):
+        """Stopped, the run is kept as the last one, and its process still calls itself active."""
+        self.run_tool("pump-flow-calibration-run", "[Calibration] 1 bar, 60 s", False, "Calibration", "tool-stopped")
+        self.m.send({"tp": "req:process:deactivate"})
+        self.wait(["process.active==false"], 10, "the run stops")
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Calibration run ended", timeout=5), "the run still shows as running")
+
+    def test_a_calibration_shows_over_the_last_shots_summary(self):
+        self.run_tool("pump-flow-calibration-run", "[Calibration] 1 bar, 60 s", False, "Calibration", "tool-after-shot",
+                      after_shot=True)
 
     def test_the_calibrations_set_up_run_says_so(self):
         self.run_tool("pump-flow-calibration-setup", "[Calibration] Set 1 bar", True, "Calibration", "tool-setup")

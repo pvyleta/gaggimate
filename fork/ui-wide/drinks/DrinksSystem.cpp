@@ -599,7 +599,8 @@ void DrinksSystem::updateProgram() {
             const unsigned long end = bp->finished != 0 ? bp->finished : ::millis();
             elapsed = (end - bp->processStarted) / 1000.0f;
             total = bp->getTotalDuration() / 1000.0f;
-            running = bp->isActive();
+            // A run stopped by hand moves to the last process and may still call itself active.
+            running = p == _controller->getProcess() && bp->isActive();
             held = bp->holdPhase; // a hold-to-flush, its drain and its end included
             const unsigned long now = bp->finished != 0 ? bp->finished : ::millis();
             phaseIndex = bp->phaseIndex;
