@@ -114,7 +114,7 @@ class Plant {
     void substep(float dt, const Inputs &in) {
         const float pump = mains && !tankEmpty ? in.pump : 0;
         _pumpFlow = pump * std::max(0.0f, PUMP_1_BAR - (PUMP_1_BAR - PUMP_9_BAR) * (_bar - 1) / 8);
-        const float basket = basketFlow(dt, in.valve && mains);
+        const float out = basketFlow(dt, in.valve && mains);
 
         const bool boiling = _outlet > 100 && _excess <= 0;
         const float steam = boiling ? STEAM_G_S_BAR * knob * (_bar + 1) : 0;
@@ -138,7 +138,7 @@ class Plant {
 
         const float relief = std::max(0.0f, _bar - RELIEF_BAR) * RELIEF_ML_S_BAR + _bar * LEAK_ML_S_BAR;
         const float swelling = (_inlet + _outlet - before) / 2 * BOILER_ML * EXPANSION_PER_K;
-        _excess += swelling + dt * (_pumpFlow - basket - steam - hotWater - relief);
+        _excess += swelling + dt * (_pumpFlow - out - steam - hotWater - relief);
         // A boiler below boiling point draws air or stays full: no room forms in it.
         if (_outlet <= 100)
             _excess = std::max(_excess, 0.0f);

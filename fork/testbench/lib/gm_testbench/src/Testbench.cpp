@@ -293,7 +293,7 @@ void readPort() {
     int64_t reportOn[OUTPUTS] = {};
     while (true) {
         xTaskDelayUntil(&lastWake, pdMS_TO_TICKS(STEP_MS));
-        int64_t on[OUTPUTS];
+        int64_t on[OUTPUTS] = {};
         portENTER_CRITICAL(&lock);
         const int64_t now = esp_timer_get_time();
         for (int i = 0; i < OUTPUTS; i++) {
@@ -318,7 +318,7 @@ void readPort() {
         for (int i = 0; i < OUTPUTS; i++)
             reportOn[i] += on[i];
         if (reportEveryMs > 0 && reportSpan >= reportEveryMs * 1000LL) {
-            float duty[OUTPUTS];
+            float duty[OUTPUTS] = {};
             for (int i = 0; i < OUTPUTS; i++) {
                 duty[i] = static_cast<float>(reportOn[i]) / reportSpan;
                 reportOn[i] = 0;
