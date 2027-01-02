@@ -52,6 +52,26 @@ class PressureController {
     float getGeometricFlow() const; // Full geometric flow Q_geo = full-drive curve + slip
     float getPumpDutyCycleForFlowRate() const;
 
+    // virtualScale() starts counting when the puck conductance settles, which comes only once the pressure stops rising.
+    // What it pumped into the puck before that is taken as lost, and weighed coffees came out about 10 g heavier than
+    // the estimate, whatever was pumped before the pressure first passed 0.8 bar (#603). So the fork starts the count
+    // in the first update that reaches here, which is the first one above 0.8 bar with water going into the puck. It
+    // starts without the allowance for missed drops, which stands for what ran out before a settling.
+    // Returns whether the count starts in this update; virtualScale() then marks the update, as it does for a settling,
+    // so that the flow is taken over at once. Defined in this header so that no line of the .cpp moves: the stock
+    // build's log lines carry their line numbers.
+    bool startCountAtPressure() {
+#ifdef GM_WEIGHT_COUNT_FROM_PRESSURE
+        if (!_puckState[1]) {
+            _puckState[0] = true;
+            _puckState[1] = true;
+            _puckState[2] = true;
+            return true;
+        }
+#endif
+        return false;
+    }
+
     float _dt = 1.0f; // Controller sampling period (seconds)
 
     // Input/output pointers

@@ -219,7 +219,7 @@ void PressureController::virtualScale() {
         if (_puckConductanceDerivative < -0.5f && float(_puckCounter) * _dt > 1.0f) // Puck conductivity is decreasing fast
             _puckState[0] = true;
 
-        int timeStamp = 0;
+        int timeStamp = startCountAtPressure() ? _puckCounter : 0; // the fork's start, GM_WEIGHT_COUNT_FROM_PRESSURE
         if (_puckState[0] && _puckConductanceDerivative > -0.1f && !_puckState[1]) { // Puck conductivity is settling down
             _puckState[1] = true;
             timeStamp = _puckCounter;
