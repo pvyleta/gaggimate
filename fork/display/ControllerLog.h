@@ -29,6 +29,12 @@ class ControllerLog : public Plugin {
 
     bool isLinkUp() const { return _linkUp; }
 
+    // Milliseconds since the controller last sent log text, or since the start. Any task.
+    unsigned long sinceText() const {
+        const unsigned long at = _textAt; // read before the clock: text that comes in between must not make the age negative
+        return millis() - at;
+    }
+
     // A line of the module's own in the controller's stream, in its format with the module's clock: [ms][I][module] text.
     // ControllerSlots (the controller update) logs here too, so its outcome can be read over Wi-Fi. Any task.
     void note(const char *fmt, ...) __attribute__((format(printf, 2, 3)));
@@ -46,6 +52,7 @@ class ControllerLog : public Plugin {
     gm_uart_log::TextTracker _tracker;         // pump task only
     gm::WarningPicker _warnings;               // pump task only: for the display's own log
     std::atomic<bool> _linkUp{false};
+    std::atomic<unsigned long> _textAt{0};
     bool _failed = false;       // no memory for the log: the routes say so
     bool _subscribeDue = false; // pump task only: not sent yet
     unsigned long _lastSubscribeMs = 0;

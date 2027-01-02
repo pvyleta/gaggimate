@@ -46,8 +46,17 @@ void test_a_core_dump_with_its_summary() {
     dump.summarised = true;
     dump.task = "loopTask";
     dump.pc = 0x42001234;
+    dump.cause = 28;
     gm::formatModuleResetReport(line, sizeof(line), gm::MODULE_RESET_PANIC, 12, 12, dump);
-    TEST_ASSERT_EQUAL_STRING("reset=panic (4), cpu0 12, cpu1 12; core dump 9532 B, task loopTask, pc 0x42001234", line);
+    TEST_ASSERT_EQUAL_STRING(
+        "reset=panic (4), cpu0 12, cpu1 12; core dump 9532 B, task loopTask, pc 0x42001234, cause 28 (read of a bad address)",
+        line);
+}
+
+void test_the_cause_is_named_or_only_numbered() {
+    TEST_ASSERT_EQUAL_STRING(" (stack overflow)", gm::moduleCrashCauseName(65));
+    TEST_ASSERT_EQUAL_STRING(" (interrupt watchdog)", gm::moduleCrashCauseName(69));
+    TEST_ASSERT_EQUAL_STRING("", gm::moduleCrashCauseName(9));
 }
 
 void test_a_core_dump_without_a_summary() {
@@ -68,7 +77,8 @@ void test_a_summary_with_no_task_name() {
     dump.task = "";
     dump.pc = 1;
     gm::formatModuleResetReport(line, sizeof(line), gm::MODULE_RESET_PANIC, 0, 0, dump);
-    TEST_ASSERT_EQUAL_STRING("reset=panic (4), cpu0 0, cpu1 0; core dump 1 B, task ?, pc 0x00000001", line);
+    TEST_ASSERT_EQUAL_STRING(
+        "reset=panic (4), cpu0 0, cpu1 0; core dump 1 B, task ?, pc 0x00000001, cause 0 (illegal instruction)", line);
 }
 
 void test_a_line_that_does_not_fit_is_refused() {
@@ -93,6 +103,7 @@ int main() {
     RUN_TEST(test_a_reason_from_a_newer_sdk_reads_unknown);
     RUN_TEST(test_no_core_dump);
     RUN_TEST(test_a_core_dump_with_its_summary);
+    RUN_TEST(test_the_cause_is_named_or_only_numbered);
     RUN_TEST(test_a_core_dump_without_a_summary);
     RUN_TEST(test_a_summary_with_no_task_name);
     RUN_TEST(test_a_line_that_does_not_fit_is_refused);

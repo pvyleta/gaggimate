@@ -104,6 +104,10 @@ template <size_t CAP> struct KeptText {
 // When the log is written to flash: once a minute, or after half a minute when much is waiting. Erasing flash stops both cores
 // for some tens of milliseconds, so not while the pump runs or during an update, and not while the screen is touched, for up to 5
 // minutes.
+//
+// Nor while the controller sends its report, every 10 s: more of it than the UART holds would come during an erase, and a message
+// is lost (#660). After a cold start both boards count from the same moment, so a save on the minute would meet the report every
+// time.
 class LogSaveTimer {
   public:
 #ifdef GM_DISPLAY_LOG_SAVE_MS
@@ -115,10 +119,21 @@ class LogSaveTimer {
     static constexpr unsigned long TOUCH_WAIT_MS = 5 * INTERVAL_MS;
     static constexpr unsigned long TOUCH_MS = 5000;
     static constexpr uint64_t MUCH_BYTES = 4096;
+    // Since the controller's last log text: its report is over, the next one is not near, no reports come.
+    static constexpr unsigned long REPORT_OVER_MS = 1000;
+    static constexpr unsigned long REPORT_NEAR_MS = 5000;
+    static constexpr unsigned long NO_REPORTS_MS = 11000;
+    static constexpr unsigned long REPORT_WAIT_MS = 2 * INTERVAL_MS; // text that never pauses does not hold a save up for longer
 
-    bool isDue(unsigned long now, uint64_t unsaved, bool busy, unsigned long sinceTouchMs) const {
+    static bool isBetweenReports(unsigned long sinceReportMs) {
+        return (sinceReportMs >= REPORT_OVER_MS && sinceReportMs < REPORT_NEAR_MS) || sinceReportMs >= NO_REPORTS_MS;
+    }
+
+    bool isDue(unsigned long now, uint64_t unsaved, bool busy, unsigned long sinceTouchMs, unsigned long sinceReportMs) const {
         const unsigned long waited = now - _savedAt;
         if (unsaved == 0 || busy || waited < (unsaved >= MUCH_BYTES ? SOONEST_MS : INTERVAL_MS))
+            return false;
+        if (!isBetweenReports(sinceReportMs) && waited < REPORT_WAIT_MS)
             return false;
         return sinceTouchMs >= TOUCH_MS || waited >= TOUCH_WAIT_MS;
     }

@@ -104,31 +104,54 @@ static void test_noise_after_a_power_off_is_not_taken_for_text() {
 
 using Timer = gm::LogSaveTimer;
 static constexpr unsigned long UNTOUCHED = 1000000;
+static constexpr unsigned long QUIET = Timer::REPORT_OVER_MS; // since the controller's last report
 
 static void test_it_saves_once_a_minute_and_sooner_with_much_text() {
     Timer timer;
     timer.saved(1000);
-    TEST_ASSERT_FALSE(timer.isDue(1000 + Timer::INTERVAL_MS - 1, 10, false, UNTOUCHED));
-    TEST_ASSERT_TRUE(timer.isDue(1000 + Timer::INTERVAL_MS, 10, false, UNTOUCHED));
-    TEST_ASSERT_FALSE(timer.isDue(1000 + Timer::INTERVAL_MS, 0, false, UNTOUCHED));
-    TEST_ASSERT_FALSE(timer.isDue(1000 + Timer::SOONEST_MS - 1, Timer::MUCH_BYTES, false, UNTOUCHED));
-    TEST_ASSERT_TRUE(timer.isDue(1000 + Timer::SOONEST_MS, Timer::MUCH_BYTES, false, UNTOUCHED));
+    TEST_ASSERT_FALSE(timer.isDue(1000 + Timer::INTERVAL_MS - 1, 10, false, UNTOUCHED, QUIET));
+    TEST_ASSERT_TRUE(timer.isDue(1000 + Timer::INTERVAL_MS, 10, false, UNTOUCHED, QUIET));
+    TEST_ASSERT_FALSE(timer.isDue(1000 + Timer::INTERVAL_MS, 0, false, UNTOUCHED, QUIET));
+    TEST_ASSERT_FALSE(timer.isDue(1000 + Timer::SOONEST_MS - 1, Timer::MUCH_BYTES, false, UNTOUCHED, QUIET));
+    TEST_ASSERT_TRUE(timer.isDue(1000 + Timer::SOONEST_MS, Timer::MUCH_BYTES, false, UNTOUCHED, QUIET));
 }
 
 static void test_it_waits_for_a_shot_and_for_the_finger_but_not_for_ever() {
     Timer timer;
     timer.saved(0);
-    TEST_ASSERT_FALSE(timer.isDue(10 * Timer::TOUCH_WAIT_MS, 10, true, UNTOUCHED));
-    TEST_ASSERT_FALSE(timer.isDue(Timer::INTERVAL_MS, 10, false, 0));
-    TEST_ASSERT_TRUE(timer.isDue(Timer::INTERVAL_MS, 10, false, Timer::TOUCH_MS));
-    TEST_ASSERT_TRUE(timer.isDue(Timer::TOUCH_WAIT_MS, 10, false, 0));
+    TEST_ASSERT_FALSE(timer.isDue(10 * Timer::TOUCH_WAIT_MS, 10, true, UNTOUCHED, QUIET));
+    TEST_ASSERT_FALSE(timer.isDue(Timer::INTERVAL_MS, 10, false, 0, QUIET));
+    TEST_ASSERT_TRUE(timer.isDue(Timer::INTERVAL_MS, 10, false, Timer::TOUCH_MS, QUIET));
+    TEST_ASSERT_TRUE(timer.isDue(Timer::TOUCH_WAIT_MS, 10, false, 0, QUIET));
+}
+
+static void test_it_saves_between_two_reports_of_the_controller() {
+    Timer timer;
+    timer.saved(0);
+    const auto due = [&timer](unsigned long sinceReport) {
+        return timer.isDue(Timer::INTERVAL_MS, 10, false, UNTOUCHED, sinceReport);
+    };
+    TEST_ASSERT_FALSE(due(0));
+    TEST_ASSERT_FALSE(due(999));
+    TEST_ASSERT_TRUE(due(1000));
+    TEST_ASSERT_TRUE(due(4999));
+    TEST_ASSERT_FALSE(due(5000));
+    TEST_ASSERT_FALSE(due(10000)); // the next report is due
+    TEST_ASSERT_TRUE(due(11000));  // no reports come
+}
+
+static void test_text_without_a_pause_does_not_hold_a_save_up_for_ever() {
+    Timer timer;
+    timer.saved(0);
+    TEST_ASSERT_FALSE(timer.isDue(Timer::REPORT_WAIT_MS - 1, 10, false, UNTOUCHED, 0));
+    TEST_ASSERT_TRUE(timer.isDue(Timer::REPORT_WAIT_MS, 10, false, UNTOUCHED, 0));
 }
 
 static void test_it_saves_across_the_wrap_of_millis() {
     Timer timer;
     timer.saved(0UL - 1000);
-    TEST_ASSERT_FALSE(timer.isDue(Timer::INTERVAL_MS - 1001, 10, false, UNTOUCHED));
-    TEST_ASSERT_TRUE(timer.isDue(Timer::INTERVAL_MS - 1000, 10, false, UNTOUCHED));
+    TEST_ASSERT_FALSE(timer.isDue(Timer::INTERVAL_MS - 1001, 10, false, UNTOUCHED, QUIET));
+    TEST_ASSERT_TRUE(timer.isDue(Timer::INTERVAL_MS - 1000, 10, false, UNTOUCHED, QUIET));
 }
 
 // ---- The command over USB ----------------------------------------------------------------------------------------------
@@ -289,6 +312,8 @@ int main(int, char **) {
     RUN_TEST(test_noise_after_a_power_off_is_not_taken_for_text);
     RUN_TEST(test_it_saves_once_a_minute_and_sooner_with_much_text);
     RUN_TEST(test_it_waits_for_a_shot_and_for_the_finger_but_not_for_ever);
+    RUN_TEST(test_it_saves_between_two_reports_of_the_controller);
+    RUN_TEST(test_text_without_a_pause_does_not_hold_a_save_up_for_ever);
     RUN_TEST(test_it_saves_across_the_wrap_of_millis);
     RUN_TEST(test_the_command_is_found_among_other_characters);
     RUN_TEST(test_a_shot_is_read_every_second);
