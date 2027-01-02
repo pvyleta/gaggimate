@@ -17,6 +17,7 @@ AGENTS.md (Testing); this page is the how-to behind that table, and the pitfalls
 | The BlackPill: the bootloader, slot A, the safety stops | The BlackPill simulator and its Robot tests | `fork/sim-stm32/tests/` | `stm32-sim`, and the nightly run |
 | Firmware that must not change | The image comparison | `fork/scripts/ci/compare_images.sh` | `stock` |
 | The fork's scripts | Python `unittest` | a `test_*.py` next to each script | `doc-refs`, for all but one (section 2.4) |
+| Upstream's firmware on two real boards, over Bluetooth | [The test bench](../../testbench/README.md) and its scenarios | `fork/testbench/` | none (its simulated machine: `native`) |
 | The real hardware | The machine | (section 6) | none |
 
 Say in a report which of these ran. "Host-tested" and "sim-tested" are not "verified on the machine" (AGENTS.md, hard
