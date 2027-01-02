@@ -14,12 +14,14 @@ between the boards is not taken to be compatible with GaggiMate's ([module.md](.
    ([sources.md](../hardware/sources.md)), over DFU, as it was first installed: the STM32's own bootloader on the
    BlackPill's USB-C, entered by holding BOOT0 and tapping NRST. It is written from the start of the flash, so it also
    replaces the fork's bootloader (DERIVED).
-2. **Module:** install the third-party Gaggiuino loader and its image again, as they were first installed (L-135;
+2. **Module:** if the [wide display](../hardware/wide-display.md) is on J1, move the four wires back to the module
+   ([module.md](../hardware/module.md) section 2). Then install the third-party Gaggiuino loader and its image again, as they were first installed (L-135;
    [module.md](../hardware/module.md) section 1), then enter the Wi-Fi settings again.
-3. No cable was changed ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)), so nothing else is needed.
+3. Nothing else was changed on the machine ([ADR 11](../adr/0011-goal-a-drop-in-software-swap.md)).
 
 ## 2. Coming back to GaggiMate
 
 The BlackPill needs the fork's bootloader and slot A over the ST-Link again ([releasing.md](releasing.md) section 7.6,
 [firmware-update.md](../architecture/firmware-update.md) section 11.5), and the module a USB flash of
-`display-headless-n16r8` ([releasing.md](releasing.md) section 7.5). After that, updates go over Wi-Fi as before.
+`display-headless-n16r8` ([releasing.md](releasing.md) section 7.5). For the wide display, move the four wires back to it;
+it keeps its firmware and settings. After that, updates go over Wi-Fi as before.

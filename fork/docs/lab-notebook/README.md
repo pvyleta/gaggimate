@@ -60,7 +60,8 @@ A record is one `###` entry on the page of the day it was made.
 - [2026-12-25](2026-12-25.md): the heater-rise window in force, read from the log, and its margin on the real boiler.
 - [2026-12-29](2026-12-29.md): a weighed shot whose estimated weight started late.
 - [2026-12-30](2026-12-30.md): why the display builds in a new worktree got little from the compiler cache.
-- [2026-12-31](2026-12-31.md): two weighed coffees 10 g above the estimate, and a count from the first pass of 0.8 bar.
+- [2026-12-31](2026-12-31.md): two weighed coffees 10 g above the estimate, and a count from the first pass of 0.8 bar;
+  the wide display's first days on the machine.
 - [2027-01-02](2027-01-02.md): why the wide display restarted by itself in Standby.
 - [undated](undated.md): three records with no date, about the zero-cross circuit, ADS1015 support and the hardware
   scale, ToF sensor and LED.
