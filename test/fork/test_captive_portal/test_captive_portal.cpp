@@ -16,6 +16,7 @@ void test_the_hosts_of_connectivity_checks_are_foreign() {
     TEST_ASSERT_TRUE(isForeignHost("a.io"));
     TEST_ASSERT_TRUE(isForeignHost("1.example.com"));
     TEST_ASSERT_TRUE(isForeignHost("gaggimate.local.example.com"));
+    TEST_ASSERT_TRUE(isForeignHost("connectivitycheck.gstatic.com.:80"));
 }
 
 void test_the_display_answers_to_its_address_and_its_names() {
@@ -24,6 +25,8 @@ void test_the_display_answers_to_its_address_and_its_names() {
     TEST_ASSERT_FALSE(isForeignHost("[fe80::1]:80"));
     TEST_ASSERT_FALSE(isForeignHost("gaggimate.local"));
     TEST_ASSERT_FALSE(isForeignHost("GaggiMate.Local:80"));
+    TEST_ASSERT_FALSE(isForeignHost("gaggimate.local."));
+    TEST_ASSERT_FALSE(isForeignHost("gaggimate.local.:80"));
     TEST_ASSERT_FALSE(isForeignHost("gaggimate"));
     TEST_ASSERT_FALSE(isForeignHost("localhost:8080"));
 }
