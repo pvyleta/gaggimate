@@ -1,3 +1,4 @@
+import { effect } from '@preact/signals';
 import { machine } from '../../../services/ApiService.js';
 import { activeWarnings, parseWarningStates } from '../../../utils/warnings.js';
 import { isToolProfile, rememberPreviousProfile, toolRuns } from '../../../utils/toolProfile.js';
@@ -114,11 +115,15 @@ export function startCalibrationShot(
   },
 ) {
   const listeners = [];
+  let disposeGapEffect = () => {};
   let stopRequested = false;
   let activated = false;
   let own = false; // the module reported this run's process active
   let lastOwnAt = null; // ... and when it last did
+  let lastOwnElapsed = null; // ... with this elapsed time (ms)
   let ended = false; // ... and then no longer
+  let gap = false; // the connection was lost since the module last reported whether a process is active
+  let changedInGap = false; // ... and its first report after that showed another mode or profile than the run's
   let other = false; // the module reported another process active
   let stopSent = false;
   let brewModeSet = false;
@@ -131,6 +136,7 @@ export function startCalibrationShot(
   const detach = () => {
     for (const [type, id] of listeners) apiService.off(type, id);
     listeners.length = 0;
+    disposeGapEffect();
   };
 
   const sendStop = () => {
@@ -151,7 +157,8 @@ export function startCalibrationShot(
       wait?.resolve();
       return;
     }
-    if (own && !ended) {
+    // After a reconnect, the process may be another one until the module's first report says whose it is.
+    if (own && !ended && !gap) {
       // The socket can be closed already while the app still counts as connected.
       try {
         sendStop();
@@ -188,8 +195,17 @@ export function startCalibrationShot(
       endWait = { resolve: settle(resolve), reject: settle(reject) };
       // Error-level warnings (e.g. still heating) park the start behind a confirmation only Home shows.
       listen('evt:brew:confirm', m => {
-        // Not this run's start: the module ignored it while the other process ran.
-        if (other) return;
+        // Only this run's own start is confirmed here, and only while it is pending.
+        if (!endWait || own || other) return;
+        if (stopRequested) {
+          endWait.resolve();
+          try {
+            apiService.send({ tp: 'req:brew:confirm:cancel' });
+          } catch {
+            // The confirmation then stays on the machine's screen; the run has ended either way.
+          }
+          return;
+        }
         const labels = activeWarnings(parseWarningStates(m.warn)).map(w => w.label);
         const warnings = labels.join(', ') || t`unknown`;
         log(t`Starting despite warnings: ${warnings}`, 'warn');
@@ -199,13 +215,28 @@ export function startCalibrationShot(
       listen('evt:brew:confirm:cancel', () =>
         endWait?.reject(new Error(t`Shot start was cancelled on the machine.`)),
       );
+      disposeGapEffect = effect(() => {
+        if (!machine.value.connected) gap = true;
+      });
       listen('evt:status', m => {
         // State-only frames carry no process key; only telemetry frames say whether it's active.
-        const seen = processInFrame(m, profile);
+        let seen = processInFrame(m, profile);
         if (seen === null) return;
+        // Without a lost connection, a report that seems to start later is only a late one.
+        if (
+          seen === 'own' &&
+          (ended || restarted(m.process) || (gap && startedAfterOwn(m.process)))
+        )
+          seen = 'other';
+        if (gap) {
+          const { mode, selectedProfileId } = machine.value.status;
+          changedInGap ||= mode !== MODE_BREW || selectedProfileId !== profile.id;
+          gap = false;
+        }
         if (seen === 'own') {
           own = true;
           lastOwnAt = Date.now();
+          lastOwnElapsed = m.process.e;
           if (stopRequested) sendStop();
           return;
         }
@@ -325,7 +356,12 @@ export function startCalibrationShot(
       });
     }
     activated = true;
-    apiService.send({ tp: 'req:process:activate' });
+    try {
+      apiService.send({ tp: 'req:process:activate' });
+    } catch (e) {
+      endWait?.resolve(); // else its timeout rejects later, with nobody waiting
+      throw e;
+    }
     await end;
     if (stopRequested || !record || (other && !keepShotAfterOther)) {
       return { stopped: stopRequested, shot: null };
@@ -333,11 +369,15 @@ export function startCalibrationShot(
 
     log(t`Shot finished. Waiting for it to be saved to history...`, 'ok');
     const shotId = await waitForSavedShot(preIds);
+    if (stopRequested) return { stopped: true, shot: null };
     onStep('download');
     log(t`Downloading shot #${shotId}`);
     const shot = await fetchAndParseShot(shotId, msg => log(msg));
-    return { stopped: false, shot };
+    return stopRequested ? { stopped: true, shot: null } : { stopped: false, shot };
   };
+
+  // A run's elapsed time only grows. Unlike the clock, this holds for a report that arrives late.
+  const restarted = process => lastOwnElapsed !== null && process.e < lastOwnElapsed;
 
   // The module's first report of its process: it sends one every 500 ms while connected, after the mode and the selected
   // profile. The app's status from before a lost connection says nothing about what runs now.
@@ -358,16 +398,21 @@ export function startCalibrationShot(
     Number.isFinite(process.e) &&
     Date.now() - process.e > lastOwnAt + SAME_RUN_MARGIN_MS;
 
-  // One try at the clean-up, which throws when the connection is lost. After a reconnect (`resumed`) the status is the
-  // module's fresh report, which also shows what somebody did at the machine meanwhile. Returns the error to end the run
-  // with, or null.
+  // One try at the clean-up, which throws when the connection is lost. `resumed`: after a reconnect whose first report
+  // the run has not seen yet, or which showed another mode or profile. The status is then a report from after the
+  // reconnect, which also shows what somebody did at the machine meanwhile. Returns the error to end the run with, or
+  // null.
   const tryCleanUp = async (previousProfileId, resumed) => {
     const { status } = machine.value;
     let seen = processInFrame(status, profile);
     // A failed wait (timeout, lost connection) may leave the pump running.
     let mayRun = activated && !ended;
     if (resumed) {
-      if (seen === 'own' && (!mayRun || startedAfterOwn(status.process))) seen = 'other';
+      if (
+        seen === 'own' &&
+        (!mayRun || restarted(status.process) || startedAfterOwn(status.process))
+      )
+        seen = 'other';
       mayRun = seen === 'own';
       // Known from here on, also to a later try and to the messages about what is still waiting.
       if (!mayRun) ended = true;
@@ -406,8 +451,8 @@ export function startCalibrationShot(
   const cleanUp = async previousProfileId => {
     detach();
     for (let tries = 1; ; tries++) {
-      const resumed = tries > 1 || !machine.value.connected;
-      if (resumed) {
+      const needsReport = tries > 1 || gap || !machine.value.connected;
+      if (needsReport) {
         // A try can also end on a request without an answer, with the connection up: nothing waits for it then.
         if (!machine.value.connected) {
           log(
@@ -420,7 +465,7 @@ export function startCalibrationShot(
         await nextReport();
       }
       try {
-        return await tryCleanUp(previousProfileId, resumed);
+        return await tryCleanUp(previousProfileId, needsReport || changedInGap);
       } catch (e) {
         if (tries < CLEAN_UP_TRIES) continue;
         const reason = e.message;
