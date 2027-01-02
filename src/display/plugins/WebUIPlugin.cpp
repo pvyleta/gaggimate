@@ -20,6 +20,7 @@
 #include <esp_err.h>
 #include <esp_freertos_hooks.h>
 #include <esp_heap_caps.h>
+#include <esp_littlefs.h>
 #include <esp_partition.h>
 #include <esp_system.h>
 #include <esp_timer.h>
@@ -1237,14 +1238,8 @@ void WebUIPlugin::refreshStorage() {
 void WebUIPlugin::readStorage() {
     const unsigned long started = millis();
     StorageFigures now;
-    {
-        // The size of the partition never changes, and asking for it walks the file system too.
-        std::lock_guard<std::mutex> lock(storageMutex);
-        now.flashTotal = storage.flashTotal;
-    }
-    if (now.flashTotal == 0)
-        now.flashTotal = LittleFS.totalBytes();
-    now.flashUsed = LittleFS.usedBytes();
+    // totalBytes() and usedBytes() each scan the whole filesystem, this does it once.
+    esp_littlefs_info("spiffs", &now.flashTotal, &now.flashUsed);
     if (controller->isSDCard()) {
         now.sdTotal = SD_MMC.cardSize();
         now.sdUsed = SD_MMC.usedBytes();
