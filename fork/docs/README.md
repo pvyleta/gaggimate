@@ -11,7 +11,8 @@ what has been checked on the machine and when. The other docs link here rather t
 showed is in the [lab notebook](lab-notebook/README.md) by date.
 
 - Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use. Since 2027-01-02 they run the
-  test build `v1.10.0-g73f34ba` ([#702](https://github.com/pvyleta/gaggimate/issues/702)).
+  test build `v1.10.0-g73f34ba` (BENCH: installed over Wi-Fi and read back,
+  [#702](https://github.com/pvyleta/gaggimate/issues/702)).
 - [The wide display](hardware/wide-display.md) is on J1 in the module's place since 2026-12-26. Heating, a flush, shots,
   steam, a drink that goes from its shot to steam, and updates over Wi-Fi passed on the machine by 2026-12-31
   ([lab notebook](lab-notebook/2026-12-31.md)).
