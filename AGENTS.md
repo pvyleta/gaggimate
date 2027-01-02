@@ -8,9 +8,10 @@ specific to Claude Code. Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.
 A public fork of [jniebuhr/gaggimate](https://github.com/jniebuhr/gaggimate) that runs GaggiMate on the owner's
 Gaggiuino hardware as a drop-in software swap, with no cable or hardware changes
 ([ADR 11](fork/docs/adr/0011-goal-a-drop-in-software-swap.md)); [ADR 47](fork/docs/adr/0047-a-wide-touch-display-replaces-the-module.md)
-plans one exception, a wide touch display on J1. The controller runs on the Gaggiuino PCB v3's STM32F411
+makes one exception, a wide touch display on J1. The controller runs on the Gaggiuino PCB v3's STM32F411
 BlackPill (env `controller-stm32-blackpill`), and the display firmware on a generic ESP32-S3 N16R8 headless module on the
-J1 UART (env `display-headless-n16r8`). The owner uses the machine daily, on mains.
+J1 UART (env `display-headless-n16r8`). On the owner's machine the wide display (env `display-wide-191`) has the module's
+place. The owner uses the machine daily, on mains.
 
 Everything the fork adds lives under [`fork/`](fork/README.md), apart from hooks in upstream's files (behind `GM_*` and
 `GAGGIUINO_V3` flags, except what [ADR 35](fork/docs/adr/0035-generic-display-hooks-need-no-build-flag.md) allows in the display code), fixes of upstream bugs and the native tests in `test/fork/` ([ADR 28](fork/docs/adr/0028-the-fork-own-files-live-under-fork.md)).
@@ -83,7 +84,7 @@ python fork/scripts/dev/prepare_checkout.py              # once in a new checkou
 bash scripts/build_webui.sh                               # before a display env, or the module serves an empty web UI
 python -m platformio run -e controller-stm32-blackpill    # the BlackPill controller (first build: ~15 min, background)
 python -m platformio run -e display-headless-n16r8        # the module
-python -m platformio run -e display-wide-191              # the wide display that will replace it
+python -m platformio run -e display-wide-191              # the wide display, on the owner's machine in its place
 python -m platformio run -e controller                    # the stock controller, must stay identical
 python -m platformio test -e native -f fork/test_<name>   # one host suite while you work
 python -m platformio test -e native -i test_ota_loadtest  # every host suite (the load test needs POSIX sockets)

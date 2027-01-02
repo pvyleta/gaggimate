@@ -52,7 +52,8 @@ nor the cable between them changes; only the firmware does ([ADR 11](../adr/0011
        Wi-Fi, web UI and API, profiles, shot history; carries the controller's builds; no screen
 ```
 
-Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use (BENCH). [README.md](../README.md) says
+Both boards run GaggiMate on the owner's Gaggia Classic, on mains, in daily use (BENCH), with the
+[wide touch display](../hardware/wide-display.md) in the module's place since 2026-12-26. [README.md](../README.md) says
 which build they run.
 
 Sources: the PlatformIO envs in `fork/platformio.ini` and the board config `GAGGIUINO_V3_STM32` in
@@ -128,8 +129,8 @@ SD card in 1-bit SD_MMC mode on GPIO10 to GPIO13) and adds the fork's features b
 The module's own log goes to its USB-C port and, with `GM_DISPLAY_LOG`, into its memory and flash
 ([display-log.md](display-log.md)).
 
-`env:display-wide-191` is the same firmware for the wide touch display that will take the module's place: a screen, its own
-pins, and the same features (both envs take them from `[j1_display]` in `fork/platformio.ini`). Pins and wiring:
+`env:display-wide-191` is the same firmware for the wide touch display that took the module's place on the owner's
+machine: a screen, its own pins, and the same features (both envs take them from `[j1_display]` in `fork/platformio.ini`). Pins and wiring:
 [wide-display.md](../hardware/wide-display.md).
 
 The drinks store (`GM_DRINKS`: `DrinkStore.cpp` and `Drink*.h` in `fork/display/`) keeps a list of drinks for the wide

@@ -250,7 +250,8 @@ Was R-24.
   - In the drinks UI, a drink with steam after it switches to Steam by itself when its shot ends, and back to Brew after
     10 minutes. Boiler Fill's pump run then waits for a touch or the next brew.
 - **Can it happen here.** Yes. The owner's rockers latch. One bench power-up started a shot by itself before T-96
-  (L-T96-1). By touch not yet: the display is not on the machine (#374).
+  (L-T96-1). By touch none was reported since the display went on the machine on
+  2026-12-26 (#374).
 - **Harm.** Low: hot water from the group head into the drip tray, or Steam mode heating with nobody there, which a stock
   Classic with its steam switch on does too. A hand under the group at that moment could be scalded.
 - **What stops it today.** The module's switch resync (T-69, widened by T-96; `GM_SWITCH_RESYNC`): a rocker found on within
@@ -262,8 +263,8 @@ Was R-24.
 - **Established.** Host-tested (`test_switch_resync`). BENCH: with T-96, two power-ups with the brew rocker on started no
   shot, off mains (L-T96-1); not yet on mains. The touch: host-tested
   (`test_wide_touch`) and tried on a desk with scripted touches (#441). The 1 s limit: sim-tested; a wet finger, a cloth and steam are UNVERIFIED.
-- **Open.** The wet finger and cloth test (#374), at the display's first start on the machine. The network is the owner's to secure; no
-  firmware change proposed.
+- **Open.** The wet finger and cloth test: the owner skipped it on 2026-12-28 (#374). The network is the owner's to
+  secure; no firmware change proposed.
 
 ### H-09: The pump is driven on a wrong pressure reading
 
