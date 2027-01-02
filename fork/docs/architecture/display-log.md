@@ -23,7 +23,7 @@ minute of a shot or of Steam counts like 6 of waiting (DERIVED: 6, 25 and 160 KB
   prints the access point's password, for a headless module's first set-up.
 - **Network names and addresses stay in the log.** Do not copy them into the repository or an issue.
 - **Not kept:** lines from interrupts and critical sections, the ROM's and the crash handler's output (a crash shows as `Last
-  restart: reset=panic`, with the core dump's task and program counter), and what a line has beyond 319 characters.
+  restart: reset=panic`, with the core dump's task, program counter and cause), and what a line has beyond 319 characters.
 
 ### 1.1 The machine's readings
 
@@ -71,6 +71,12 @@ without hardware are in `DisplayLogText.h`.
   tens of milliseconds and can lose a message from the controller ([#660](https://github.com/pvyleta/gaggimate/issues/660)), so no save starts
   while the pump runs or during an update, nor within 5 s of a touch unless 5 minutes have passed.
   A save writes 32 KB at most.
+  It also waits for a pause in the controller's log, 1 to 5 s after its last text: the controller reports every 10 s, and after a
+  cold start both boards count from the same moment, so a save on the minute met the report again and again (DERIVED,
+  [#702](https://github.com/pvyleta/gaggimate/issues/702)).
+- **The serial port's task.** A lost message makes the Arduino core's `uart_event_task` log a warning through all of the above. Its
+  2048 B stack overflowed there once and restarted the display; `[j1_display]` gives it 4096 B
+  ([lab notebook, 2027-01-02](../lab-notebook/2027-01-02.md)).
 - **Wear.** A save erases about two of the file system's 864 blocks, and LittleFS spreads them. At one save a minute and half of the
   blocks free, a block is erased about 7 times a day; flash is specified for 100,000 (DERIVED).
 - **Why not PSRAM alone.** With the display's Wi-Fi gone, USB is the way to the log, and connecting USB means switching the machine

@@ -2,24 +2,15 @@ import PropTypes from 'prop-types';
 import { useEffect, useState } from 'preact/hooks';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { hotDegrees, minutesLeft } from '../../utils/brewGuard.js';
+import { coolingResultText } from '../../components/coolingResultText.js';
 import { CoolBoilerModal } from './CoolBoilerModal.jsx';
-
-function useResultText(result) {
-  const { t } = useLingui();
-  if (result === 'cooled') return t`Cooled. Close the wand.`;
-  if (result === 'stopped') return t`Cooling stopped. Close the wand.`;
-  if (result === 'stalled') return t`Stopped, not cooling. Check the wand and the tank.`;
-  if (result === 'timed-out') return t`Not cool yet. Check the tank and start again.`;
-  if (result === 'tank-low') return t`Cooling stopped, tank low. Close the wand.`;
-  return null;
-}
 
 // Below the brew button: a boiler too hot to brew, and cooling it through the steam wand (utils/brewGuard.js).
 export function BoilerNotice({ guard, temperature, target, isActive, startCooling }) {
   const { t } = useLingui();
   const [asking, setAsking] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const resultText = useResultText(guard.result);
+  const resultText = coolingResultText(guard.result);
   const possible = guard.cooling === 'possible';
 
   useEffect(() => {

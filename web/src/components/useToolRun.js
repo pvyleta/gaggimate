@@ -4,8 +4,8 @@ import { processInFrame } from '../utils/machineProcess.js';
 import { toolRuns } from '../utils/toolProfile.js';
 import { leftToOtherText, startCalibrationShot } from './PumpFlowCalibration/manual/runShot.js';
 
-// The state of a card that runs one pump tool's profile (Cool the boiler, Tube fill) with startCalibrationShot(): whether
-// it runs, whether another tool of this page does (`busy`), its log, start and stop. Leaving the page stops the run.
+// The state of a card that runs one pump tool's profile (Tube fill) with startCalibrationShot(): whether it runs, whether
+// another tool of this page does (`busy`), its log, start and stop. Leaving the page stops the run.
 export function useToolRun() {
   const apiService = useContext(ApiServiceContext);
   const [running, setRunning] = useState(false);
@@ -31,11 +31,11 @@ export function useToolRun() {
 
   const stop = () => runRef.current?.stop();
 
-  // onStatus(message) gets every status report during the run; onEnd(result, log) says how the run ended, result being
+  // onEnd(result, log) says how the run ended, result being
   // what startCalibrationShot() resolves to, with the time from the start to the run's last report (seenMs) and to its end
   // (elapsedMs, later than the real end when the connection was down).
   // fromSteam: see startCalibrationShot().
-  const start = async (profile, { fromSteam = false, onStatus = () => {}, onEnd }) => {
+  const start = async (profile, { fromSteam = false, onEnd }) => {
     // Two runs at once would mix up which profile to put back.
     if (runRef.current || toolRuns.value > 0) return;
     setLogs([]);
@@ -57,7 +57,6 @@ export function useToolRun() {
     runRef.current = run;
     const statusId = apiService.on('evt:status', m => {
       if (processInFrame(m, profile) === 'own') seenAt = Date.now();
-      onStatus(m);
     });
     try {
       const result = await run.done;

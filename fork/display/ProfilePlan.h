@@ -51,7 +51,7 @@ inline void plan(const Profile &profile, shot_trace::Trace &out) {
         const bool simple = phase.pumpIsSimple;
         const bool byPressure = !simple && phase.pumpAdvanced.target == PumpTarget::PUMP_TARGET_PRESSURE;
         const float transition = phase.transition.duration > 0.0f ? phase.transition.duration : phase.duration;
-        const uint32_t lengthMs = static_cast<uint32_t>(phase.duration * 1000.0f);
+        const uint32_t lengthMs = shot_trace::planLengthMs(phase.duration);
         for (uint32_t p = 0; p <= lengthMs; p += kStepMs) {
             const float a = transition > 0.0f ? ease(p / 1000.0f / transition, phase.transition.type) : 1.0f;
             flow = !simple && !byPressure ? startFlow + (targetFlow - startFlow) * a : (simple ? 0.0f : phase.pumpAdvanced.flow);

@@ -120,12 +120,13 @@ class Controller {
         CoolingState cooling;       // whether startCooling() would start
         int32_t coolingSecondsLeft; // -1 unknown or not running
         uint8_t coolingResult;      // brew_guard::Result: how the last cooling ended
+        float coolingGoal;          // where the running or the last cooling ends, C; 0 before the first
     };
     BrewGuardStatus getBrewGuard() const;
     bool isBrewOffTarget() const;
     // Runs cold water through the boiler and out of the steam wand; the caller has told the user to open the steam valve.
-    // deactivate() stops it.
-    void startCooling();
+    // deactivate() stops it. It ends at the brew temperature, or with `toCold` at brew_guard::COLD_C and in Standby.
+    void startCooling(bool toCold = false);
 #endif
     bool isVolumetricAvailable() const;
     bool isSDCard() const { return sdcard; }
@@ -297,6 +298,11 @@ class Controller {
 #endif
 #ifdef GM_BREW_GUARD
     CoolingState coolingStateLocked() const;
+    bool canCoolToColdLocked() const;
+    bool startCoolingProcess(bool toCold);
+    // Set while a cooling to cold runs, for however it ends. Nothing else starts until Standby is selected.
+    std::atomic<bool> standbyAfterCooling{false};
+    void selectStandbyAfterCooling();
     bool updateCoolingLocked();
     void rememberBrewAsk();
     bool takeBrewAsk();

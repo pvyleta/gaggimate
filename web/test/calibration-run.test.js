@@ -1,11 +1,11 @@
-// The run sequence the Bluetooth-scale and kitchen-scale calibrations and Cool the boiler share (runShot.js), against a
+// The run sequence the Bluetooth-scale and kitchen-scale calibrations and Tube fill share (runShot.js), against a
 // fake socket: it must not start, stop or put in Standby a process that is not its own, and its clean-up must run to
 // the end.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test, { beforeEach } from 'node:test';
 import { signal } from '@preact/signals';
-import { coolingProfile } from '../src/utils/boilerCooling.js';
+import { setupProfile } from '../src/utils/manualPumpCalibration.js';
 import { previousProfile, toolRuns } from '../src/utils/toolProfile.js';
 
 // runShot's Vite-only imports (Lingui macros, the app's socket state) are stubbed for plain Node, and its waits shortened.
@@ -13,8 +13,14 @@ const stubs = {
   '@lingui/core/macro':
     'export const t = (strings, ...values) => String.raw({ raw: strings }, ...values);',
   '../../../services/ApiService.js': 'export const machine = globalThis.testMachineSignal;',
-  '../../../utils/warnings.js':
-    'export const activeWarnings = () => []; export const parseWarningStates = () => ({});',
+  // As in warnings.js, which needs Vite for its icons.
+  '../../../utils/warnings.js': [
+    "const labels = { temperature: 'Hot' };",
+    'export const parseWarningStates = raw =>',
+    '  raw.map(w => ({ key: w.k, level: w.l ?? 0, active: w.a ?? true }));',
+    'export const activeWarnings = states =>',
+    '  states.filter(s => s.level > 0 && s.active).map(s => ({ ...s, label: labels[s.key] }));',
+  ].join('\n'),
   '../api.js': [
     'export const fetchShotIndex = async () => globalThis.testShotIndex;',
     'export const fetchAndParseShot = async id => ({ id, samples: [] });',
@@ -60,7 +66,7 @@ const { profileToRestore, startCalibrationShot } = await import(
 );
 
 const MODE_STANDBY = 0;
-const profile = coolingProfile();
+const profile = setupProfile(1);
 const own = { a: 1, l: profile.phases[0].name };
 const shot = { a: 1, s: 'infusion', l: 'Preinfusion' };
 
@@ -386,7 +392,7 @@ test('a profile that could not be put back stays remembered, and the next run pu
 test("the profile to put back is never one of the tools' own", () => {
   assert.equal(profileToRestore('daily', 'espresso'), 'daily');
   assert.equal(profileToRestore('pump-flow-calibration', 'espresso'), 'espresso');
-  assert.equal(profileToRestore('boiler-cooling', null), null);
+  assert.equal(profileToRestore('tube-fill', null), null);
   assert.equal(profileToRestore(undefined, 'pump-flow-calibration'), null);
 });
 
@@ -773,4 +779,169 @@ test('a run whose preparation fails changes nothing on the machine', async () =>
   await assert.rejects(run.done, /Reading settings timed out/);
   assert.deepEqual(steps, []);
   assert.deepEqual(api.sent, []);
+});
+
+test("a confirmation for a start that is not this run's is left alone", async () => {
+  const { run } = recordedRun();
+  await until(() => activated(api));
+  const confirm = {
+    tp: 'evt:brew:confirm',
+    warn: [{ k: 'temperature', l: 2, a: true }],
+  };
+  api.status(own);
+  api.status(null);
+  const sent = api.sent.length;
+  api.emit(confirm);
+  assert.equal(api.sent.length, sent);
+  api.emit({ tp: 'evt:history-shot-saved', id: 4 });
+  assert.equal((await run.done).stopped, false);
+});
+
+test('a Stop pressed before the confirmation cancels it instead of starting', async () => {
+  const { run } = recordedRun();
+  await until(() => activated(api));
+  run.stop();
+  api.emit({
+    tp: 'evt:brew:confirm',
+    warn: [{ k: 'temperature', l: 2, a: true }],
+  });
+  assert.equal((await run.done).stopped, true);
+  const types = api.types();
+  assert.equal(types.filter(t => t === 'req:process:activate').length, 1);
+  assert.ok(types.includes('req:brew:confirm:cancel'));
+});
+
+test('a later run of the same profile is not taken for this one', async () => {
+  const { run } = recordedRun();
+  await until(() => activated(api));
+  api.status(own);
+  api.status(null);
+  api.status(own);
+  api.emit({ tp: 'evt:history-shot-saved', id: 4 });
+  assert.equal((await run.done).leftToOther, true);
+  assert.ok(!api.types().includes(`mode ${MODE_STANDBY}`));
+});
+
+test('a report that arrives late is still of this run', async t => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status({ ...own, e: 1000 });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10_000 });
+  api.status({ ...own, e: 1500 });
+  run.stop();
+  assert.ok(api.types().includes('req:process:deactivate'));
+  api.status(null);
+  assert.equal((await run.done).leftToOther, false);
+});
+
+test('a later run of the same profile is not taken for this one after a lost connection', async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status({ ...own, e: 1000 });
+  api.disconnect();
+  // Started 10 s after the last report, and running for longer than this run had.
+  const { now } = Date;
+  Date.now = () => now() + 12_000;
+  try {
+    api.reconnect({ ...own, e: 2000 });
+  } finally {
+    Date.now = now;
+  }
+  run.stop();
+  assert.equal((await run.done).leftToOther, true);
+  assert.ok(!api.types().includes('req:process:deactivate'));
+});
+
+test('a run that goes on over a lost connection is still this run', async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status({ ...own, e: 1000 });
+  api.disconnect();
+  api.reconnect({ ...own, e: 1500 });
+  run.stop();
+  assert.ok(api.types().includes('req:process:deactivate'));
+  api.status(null);
+  assert.equal((await run.done).leftToOther, false);
+});
+
+for (const [what, process, leftToOther] of [
+  ['leaves another process running', shot, true],
+  ["stops the run's own process", { ...own, e: 3300 }, false],
+]) {
+  test(`a Stop pressed after a reconnect waits for the first report and ${what}`, async () => {
+    const { run, later } = await ownRun();
+    api.disconnect();
+    globalThis.testMachine = { ...globalThis.testMachine, connected: true };
+    api.down = false;
+    run.stop();
+    assert.deepEqual(later(), []);
+    api.status(process);
+    assert.equal(later().includes('req:process:deactivate'), !leftToOther);
+    if (!leftToOther) api.status(null);
+    assert.equal((await run.done).leftToOther, leftToOther);
+    assert.equal(later().includes('req:process:deactivate'), !leftToOther);
+  });
+}
+
+test('a Stop pressed after a reconnect sends nothing as long as no report comes', async () => {
+  const { run, settled, later } = await ownRun();
+  api.disconnect();
+  globalThis.testMachine = { ...globalThis.testMachine, connected: true };
+  api.down = false;
+  run.stop();
+  // Longer than the wait for the end after a Stop (STOP_GRACE_MS).
+  await wait(3100);
+  assert.equal(settled(), false);
+  assert.deepEqual(later(), []);
+  api.status(shot);
+  assert.equal((await run.done).leftToOther, true);
+  assert.ok(!later().includes('req:process:deactivate'));
+});
+
+test('a profile chosen while the connection was down stays, also without a Stop', async () => {
+  const { run, later } = await ownRun();
+  api.disconnect();
+  api.reconnect(null, { mode: MODE_STANDBY, selectedProfileId: 'espresso' });
+  assert.deepEqual(await run.done, { stopped: false, shot: null, leftToOther: false });
+  assert.deepEqual(later(), ['req:profiles:delete']);
+});
+
+test('a run that ended while the connection was down is cleaned up, also without a Stop', async () => {
+  const { run, later } = await ownRun();
+  api.disconnect();
+  api.reconnect(null);
+  await run.done;
+  assert.deepEqual(later(), CLEAN_UP);
+});
+
+test('a start that cannot be sent leaves no wait behind', async t => {
+  const clears = t.mock.method(globalThis, 'clearTimeout');
+  const send = api.send.bind(api);
+  api.send = message => {
+    if (message.tp === 'req:process:activate') throw new Error('WebSocket is not connected');
+    send(message);
+  };
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await assert.rejects(run.done, /WebSocket is not connected/);
+  assert.equal(clears.mock.callCount(), 1);
+});
+
+test('a report with less elapsed time is of another run', async () => {
+  const run = startCalibrationShot(api, { profile, record: false, log: () => {} });
+  await until(() => activated(api));
+  api.status({ ...own, e: 1500 });
+  api.status({ ...own, e: 200 });
+  assert.equal((await run.done).leftToOther, true);
+  assert.ok(!api.types().includes('req:process:deactivate'));
+});
+
+test('a Stop pressed while the shot is saved gives no shot', async () => {
+  const { run } = recordedRun();
+  await until(() => activated(api));
+  api.status(own);
+  api.status(null);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  run.stop();
+  api.emit({ tp: 'evt:history-shot-saved', id: 4 });
+  assert.deepEqual(await run.done, { stopped: true, shot: null, leftToOther: false });
 });

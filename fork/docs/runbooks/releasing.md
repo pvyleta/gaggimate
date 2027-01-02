@@ -244,8 +244,8 @@ installing it is section 7.
    - `--dry-run` runs every check, stages the files and prints the push and the `gh` command; it pushes and publishes
      nothing. `--skip-web` reuses the web UI already in `src/display/webassets/`.
    - Run again for a commit that is already published, it says so and stops, after its checks (and its build, with
-     `--build`). A release of that tag that is a draft, or lacks a display board's image, is a failure: delete it in
-     GitHub and run again.
+     `--build`). A release of that tag that is a draft, or lacks an image that this run asks for, is a failure: once the
+     owner has agreed (AGENTS.md hard rule 5), delete it in GitHub and run again.
 3. Install it: `python fork/scripts/bench/gm.py update <tag>` (section 7.2).
 4. Say that you installed it, and what both boards run now (AGENTS.md hard rule 5).
 

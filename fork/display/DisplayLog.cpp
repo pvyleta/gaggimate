@@ -2,6 +2,7 @@
 
 #ifdef GM_DISPLAY_LOG
 
+#include "ControllerLog.h"
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
 #include <WiFi.h>
@@ -165,7 +166,12 @@ void DisplayLog::loop() {
 #else
     const unsigned long sinceTouch = lv_disp_get_inactive_time(nullptr);
 #endif
-    if (!_saving && _saveTimer.isDue(now, unsaved(), isBusy(), sinceTouch))
+#ifdef GM_REMOTE_LOG
+    const unsigned long sinceReport = ControllerLog::instance().sinceText();
+#else
+    const unsigned long sinceReport = gm::LogSaveTimer::NO_REPORTS_MS;
+#endif
+    if (!_saving && _saveTimer.isDue(now, unsaved(), isBusy(), sinceTouch, sinceReport))
         startSave();
 }
 

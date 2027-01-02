@@ -1108,30 +1108,6 @@ class KitchenScaleCalibrationTests(SimTestCase):
         pumped = sum(b["pump_flow"] * (b["time_ms"] - a["time_ms"]) / 1000 for a, b in zip(samples, samples[1:]))
         self.assertGreater(pumped, 0)
 
-    def test_the_boiler_cooling_run_holds_1_bar_with_the_heater_target_low_and_is_not_saved(self):
-        """#304: the web UI's Cool the boiler card (web/src/utils/boilerCooling.js) runs this profile and stops it when
-        the boiler reads the target. Brew mode must take the profile's 20 C as the heater's target, so the heater stays
-        off while hot water leaves, and the run must not be saved as a shot."""
-        profile = {"id": "boiler-cooling", "label": "[Utility] Cool the boiler", "type": "pro", "temperature": 20,
-                   "utility": True, "phases": [self.pressure_phase("Cool", "brew", 180, 1, "ease-out")]}
-        try:
-            before = self.run_profile(profile)
-            self.wait(["target_temp==20"], 10, "the heater's target is the profile's 20 C")
-            self.wait(["pressure>0.7"], 15, "the pump builds about 1 bar")
-            _s, _h, body = self.m.http("GET", "/api/settings")
-            full = float(json.loads(body)["pumpModelCoeffs"].split(",")[0])  # ml/s at 1 bar and full power
-            self.wait([f"target_flow>{0.58 * full}", f"target_flow<{0.62 * full}"], 5,
-                      "a run over 2 minutes is held to 60 % of the pump (#675)")
-            self.m.send({"tp": "req:process:deactivate"})
-            self.wait(["process.active==false"], 10, "the cooling run stops when asked")
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline:
-                self.m.receive(0.5)
-            self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:history-shot-saved"])
-            self.assertEqual(set(self.newest_shot_ids()), before)
-        finally:
-            self.remove_profile(profile["id"])
-
     def test_a_tube_fill_run_pumps_through_the_group_with_the_heater_target_low_and_is_not_saved(self):
         """#497: the web UI's Tube fill card (web/src/utils/tubeFill.js) runs this profile, with six phases of 15 s in
         place of these two of 4 s."""
@@ -1161,20 +1137,20 @@ class KitchenScaleCalibrationTests(SimTestCase):
         """No page selects Standby and the previous profile after this run, so the module does, a minute after its end."""
         previous = self.default_profile()["id"]
         self.select_profile(previous)
-        profile = {"id": "boiler-cooling", "label": "[Utility] Cool the boiler", "type": "pro", "temperature": 20,
+        profile = {"id": "tube-fill", "label": "[Utility] Tube fill", "type": "pro", "temperature": 20,
                    "utility": True, "phases": [
-                       {"name": "Cool", "phase": "brew", "valve": 0, "duration": 2, "temperature": 0,
+                       {"name": "Tube fill 1", "phase": "brew", "valve": 0, "duration": 2, "temperature": 0,
                         "transition": {"type": "instant", "duration": 0, "adaptive": True},
                         "pump": {"target": "flow", "pressure": 0, "flow": 2}}]}
         try:
             self.run_profile(profile)
             self.wait(["process.active==false"], 10, "the run ends by itself")
-            self.wait(["mode==brew", "profile_id==boiler-cooling"], 3, "nobody has put the machine back yet")
+            self.wait(["mode==brew", "profile_id==tube-fill"], 3, "nobody has put the machine back yet")
             self.wait(["mode==standby", f"profile_id=={previous}"], 70, "the module puts the machine back")
-            self.assertNotIn("boiler-cooling", [p["id"] for p in self.profiles()])
+            self.assertNotIn("tube-fill", [p["id"] for p in self.profiles()])
         finally:
-            if "boiler-cooling" in [p["id"] for p in self.profiles()]:
-                self.remove_profile("boiler-cooling")
+            if "tube-fill" in [p["id"] for p in self.profiles()]:
+                self.remove_profile("tube-fill")
 
 
 @fork_only
@@ -1400,6 +1376,46 @@ class BrewGuardTests(SimTestCase):
             self.wait(["other.gwh==false", "other.bg.h==0"], 30, "both holds are gone")
         finally:
             self.set_warmup(False)
+
+    def test_cooling_to_cold_starts_in_standby_and_ends_there(self):
+        """#689: the cooling of the web UI's Calibration page. Nothing but its start is sent here, as with the page closed."""
+        self.hot_boiler()
+        gm.set_mode(self.m, "standby")
+        selected, before = self.m.status()["profile_id"], set(self.newest_shot_ids())
+        self.m.events.clear()
+        self.m.send({"tp": "req:cool:cold"})
+        self.wait(["mode==brew", "other.bg.c==2", "other.bg.cg==48", "process.active==true"], 5, "cooling runs")
+        self.wait(["target_temp==20"], 5, "the heater is off")
+        self.wait(["pressure>0.7"], 15, "the pump builds about 1 bar")
+        _s, _h, body = self.m.http("GET", "/api/settings")
+        full = float(json.loads(body)["pumpModelCoeffs"].split(",")[0])  # ml/s at 1 bar and full power
+        self.wait([f"target_flow>{0.58 * full}", f"target_flow<{0.62 * full}"], 5,
+                  "a run over 2 minutes is held to 60 % of the pump (#675)")
+        self.wait(["temp<60"], 180, "it goes on far below the brew temperature")
+        self.assertEqual(self.m.status()["other"]["bg"]["c"], 2)
+        status = self.wait(["mode==standby", "process.active==false", "other.bg.cr==1"], 60, "it ends by itself, in Standby")
+        self.assertLessEqual(status["temp"], 48.5)
+        self.assertEqual(status["profile_id"], selected)
+        self.status_after(5)
+        self.assertFalse([e for e in self.m.events if e.get("tp") == "evt:history-shot-saved"])
+        self.assertEqual(set(self.newest_shot_ids()), before)
+        self.m.send({"tp": "req:cool:cold"})
+        status = self.status_after(1.5)
+        self.assertEqual((status["mode"], gm._process_active(status)), ("standby", False), "a cold boiler is not cooled")
+
+    def test_cooling_to_cold_stopped_by_hand_goes_to_standby_and_a_picked_mode_stays(self):
+        self.hot_boiler()
+        self.m.send({"tp": "req:cool:cold"})
+        self.wait(["other.bg.c==2"], 5, "cooling runs")
+        self.m.send({"tp": "req:process:deactivate"})
+        self.wait(["mode==standby", "other.bg.c==0", "other.bg.cr==5"], 5, "stopped by hand")
+        self.m.send({"tp": "req:cool:cold"})
+        self.wait(["other.bg.c==2"], 5, "cooling runs again")
+        gm.set_mode(self.m, "steam")
+        status = self.status_after(1.5)
+        self.assertEqual(status["mode"], "steam")
+        self.m.send({"tp": "req:cool:cold"})
+        self.assertNotEqual(self.status_after(1.5)["other"]["bg"]["c"], 2, "it does not start in Steam")
 
     def test_cooling_stops_by_hand_and_with_the_mode(self):
         self.hot_boiler()
@@ -1771,8 +1787,13 @@ class DrinksScreenTest(SimTestCase):
 class DrinksToolRunTests(DrinksScreenTest):
     """#645: a pump tool of the web UI (web/src/utils/toolProfile.js) says what runs, and shows no drink."""
 
-    def run_tool(self, profile_id, label, utility, shown, picture, seconds=60):
-        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+    def run_tool(self, profile_id, label, utility, shown, picture, seconds=60, after_shot=False):
+        if after_shot:
+            self.brew()
+            self.stop()
+            self.assertIsNotNone(gm.screen_wait_text(self.m, "Graph", timeout=5), "the shot has no summary")
+        else:
+            self.home([{"id": "t-a", "name": "A", "weight": 36}])
         previous = self.default_profile()["id"]
         profile = {"id": profile_id, "label": label, "type": "pro", "temperature": 20, "utility": utility, "phases": [
             {"name": "Measure 1 bar", "phase": "brew", "valve": 0, "duration": seconds, "temperature": 0,
@@ -1803,13 +1824,27 @@ class DrinksToolRunTests(DrinksScreenTest):
         self.assertIsNotNone(ui, "the run's end is not named")
         self.assertEqual(gm.screen_find(ui, "Graph"), [], "a shot's summary shows")
 
+    def test_a_calibration_shows_over_the_last_shots_summary(self):
+        self.run_tool("pump-flow-calibration-run", "[Calibration] 1 bar, 60 s", False, "Calibration", "tool-after-shot",
+                      after_shot=True)
+        self.assertIsNotNone(gm.screen_wait_text(self.m, "Graph", gone=True, timeout=5), "the shot's summary still shows")
+
     def test_the_calibrations_set_up_run_says_so(self):
         self.run_tool("pump-flow-calibration-setup", "[Calibration] Set 1 bar", True, "Calibration", "tool-setup")
 
-    def test_a_cooling_run_says_so(self):
-        self.run_tool("boiler-cooling", "[Utility] Cool the boiler", True, "Cooling", "tool-cooling")
-        self.stop()
-        self.assertIsNotNone(gm.screen_wait_text(self.m, "Cooling in progress", gone=True, timeout=5), "it still shows")
+    def test_the_web_uis_cooling_says_so_and_how_it_ended(self):
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.m.send({"tp": "req:cool:cold"})
+        self.wait(["other.bg.c==2"], 5, "cooling runs")
+        ui = gm.screen_wait_text(self.m, "Cooling in progress", timeout=5)
+        self.assertIsNotNone(ui, "the cooling is not named")
+        self.assertNotEqual(gm.screen_find(ui, "Target 48\u00b0"), [], "where it ends")
+        self.save("tool-cooling")
+        self.m.send({"tp": "req:process:deactivate"})
+        self.wait(["mode==standby"], 5, "it ends in Standby")
+        ui = gm.screen_wait_text(self.m, "Cooling stopped", timeout=5)
+        self.assertIsNotNone(ui, "the end is not named")
+        self.save("tool-cooling-ended")
 
     def test_a_tube_fill_says_so(self):
         self.run_tool("tube-fill", "[Utility] Tube fill", True, "Tube fill", "tool-tube-fill")
@@ -2347,6 +2382,27 @@ class DrinksHomeTests(DrinksScreenTest):
         self.assertTrue(self.colour_near((0x60, 0x80, 0xAA), 430, 168, 508, 180), "no steam pill under the button")
         self.tap(268, 200, 268, 30)
         self.wait(["mode==brew"], 5, "the swipe up back to brew")
+        self.wait_for_drinks("steam did not lead back to the drinks")
+
+    def test_a_tap_on_the_steam_screens_button_turns_steam_off(self):
+        """#685: while the boiler heats and once steam is ready."""
+        self.home([{"id": "t-a", "name": "A", "weight": 36}])
+        self.addCleanup(lambda: self.post("/sim/boiler?temp=93&hold=0"))
+        steam_temp = self.get_json("/api/settings")["targetSteamTemp"]
+        for temp, ready in ((93, False), (steam_temp, True)):
+            with self.subTest(ready=ready):
+                self.post("/sim/boiler?temp=93&hold=1")
+                self.wait_for_drinks("the drinks before steam")
+                self.sheet("steam")
+                self.wait(["mode==steam"], 5, "steam from the sheet")
+                self.post(f"/sim/boiler?temp={temp}&hold=1")
+                self.wait([f"temp>={temp - 1}"], 10, "the boiler's temperature")
+                time.sleep(1)
+                r, _g, _b = self.pixel(469 - 32, 104)  # inside the ring, beside the puff: cream once ready
+                self.assertEqual(r > 200, ready, f"the button's fill: {r}")
+                self.tap(*self.ACTION)
+                self.wait(["mode==brew"], 5, "the tap on the button turned steam off")
+        self.post("/sim/boiler?temp=93&hold=1")
         self.wait_for_drinks("steam did not lead back to the drinks")
 
 

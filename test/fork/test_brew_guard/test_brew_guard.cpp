@@ -330,6 +330,43 @@ constexpr float AFTER_A_MILK_DRINK[] = {
     100.77f, 100.68f, 100.51f, 100.50f, 100.40f, 100.13f, 100.01f, 99.97f,  99.76f,  99.60f,  99.51f,  99.45f,  99.27f,  99.22f,
     99.04f,  98.87f,  98.74f,  98.55f,  98.50f,  98.40f,  98.26f,  98.14f,  98.03f,  97.85f};
 
+// The web UI's cooling below 50 C, a reading every 5 s from its start; the water stopped at 143 s (BENCH 2026-12-31, #689).
+constexpr float TO_COLD[] = {90.9f, 90.3f, 89.3f, 88.3f, 86.3f, 84.2f, 81.8f, 79.4f, 77.4f, 74.8f, 72.9f, 70.6f,
+                             68.8f, 66.6f, 64.6f, 63.1f, 61.5f, 60.0f, 58.3f, 56.6f, 55.7f, 54.1f, 52.9f, 51.9f,
+                             50.5f, 49.6f, 48.4f, 47.5f, 46.9f, 45.7f, 44.9f, 44.4f, 44.0f, 43.6f, 43.3f};
+
+Result coolToCold(Cooling &c, uint32_t stuckFromMs, uint32_t &atMs) {
+    c.start(0, TO_COLD[0], TARGET, true);
+    for (uint32_t ms = STEP_MS; ms <= (COOLING_MAX_S + 30) * 1000UL; ms += STEP_MS) {
+        const uint32_t t = ms < stuckFromMs ? ms : stuckFromMs;
+        const float shown = TO_COLD[t / 5000];
+        TEST_ASSERT_EQUAL_FLOAT(0.0f, c.flowLimit(shown)); // full flow to the end
+        const Result r = c.update(ms, shown, false);
+        if (r != Result::None) {
+            atMs = ms;
+            return r;
+        }
+    }
+    return Result::None;
+}
+
+void test_a_cooling_to_cold_ends_at_48_and_not_before() {
+    Cooling c;
+    uint32_t at = 0;
+    TEST_ASSERT_EQUAL(Result::Cooled, coolToCold(c, 170000, at));
+    TEST_ASSERT_UINT32_WITHIN(200, 135000 + COOLED_FOR_MS, at); // the first reading at or below it
+    TEST_ASSERT_EQUAL_FLOAT(COLD_C, c.goalTemp());
+    c.start(200000, 110.0f, TARGET); // the next one ends at the brew temperature again
+    TEST_ASSERT_EQUAL_FLOAT(TARGET, c.goalTemp());
+}
+
+void test_a_cooling_to_cold_that_stops_falling_is_a_stall() {
+    Cooling c;
+    uint32_t at = 0;
+    TEST_ASSERT_EQUAL(Result::Stalled, coolToCold(c, 60000, at)); // at 68.8 C, where a shot could start
+    TEST_ASSERT_LESS_OR_EQUAL_UINT32(60000 + STALL_MS, at);
+}
+
 void test_a_slow_end_below_the_limit_is_cooled() {
     Cooling c;
     uint32_t at = 0;
@@ -437,6 +474,8 @@ int main(int, char **) {
     RUN_TEST(test_the_taper_is_no_stall_when_the_pump_gives_less_or_more);
     RUN_TEST(test_a_shut_steam_valve_still_ends_it_in_the_taper);
     RUN_TEST(test_the_flow_falls_with_the_distance);
+    RUN_TEST(test_a_cooling_to_cold_ends_at_48_and_not_before);
+    RUN_TEST(test_a_cooling_to_cold_that_stops_falling_is_a_stall);
     RUN_TEST(test_a_slow_end_below_the_limit_is_cooled);
     RUN_TEST(test_a_boiler_below_the_limit_that_never_fell_is_a_stall);
     RUN_TEST(test_a_logged_fall_without_water_is_a_stall_from_105);

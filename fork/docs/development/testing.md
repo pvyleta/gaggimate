@@ -200,7 +200,7 @@ there is a regression the fork brought in. A display feature that the simulator 
 A test reads the screen and presses it through the calls the real wide display has too
 ([remote-screen.md](../architecture/remote-screen.md)), with `gm.py`'s helpers: `screen_capture()` for the texts and the
 picture of one frame, `screen_find()` and `screen_wait_text()` for a text that shows, `screen_press_point()` for the button
-a text names, `screen_tap()` for a tap or a swipe, `screen_record()` for every frame drawn during an action (up to 64 frames or 512 KB, then it stops). Prefer a text to a pixel or a fixed point: `RemoteScreenTests` shows how.
+a text names, `screen_tap()` for a tap or a swipe, `screen_record()` for the objects of each frame drawn during an action, without the frames that changed none of them (up to 64 frames or 512 KB, then it stops). Prefer a text to a pixel or a fixed point: `RemoteScreenTests` shows how.
 
 ### 3.4 When the simulator does not build
 

@@ -49,10 +49,11 @@ void noteModuleReset(ControllerLog &log) {
             dump.summarised = true;
             dump.task = task;
             dump.pc = summary.exc_pc;
+            dump.cause = summary.ex_info.exc_cause;
         }
 #endif
     }
-    char line[128];
+    char line[160];
     if (gm::formatModuleResetReport(line, sizeof(line), static_cast<int>(esp_reset_reason()),
                                     static_cast<unsigned>(esp_rom_get_reset_reason(0)),
                                     static_cast<unsigned>(esp_rom_get_reset_reason(1)), dump) > 0) {
@@ -130,6 +131,7 @@ void ControllerLog::onChannel(const uint8_t *data, size_t length) {
     wire::Text text;
     if (!wire::decodeText(data, length, text))
         return; // SUBSCRIBE and CONSOLE go the other way; anything else is from a newer controller
+    _textAt = millis();
     const wire::TextTracker::Change change = _tracker.onText(text.seq, text.lost);
     if (change.framesMissed > 0)
         note("%u log frames from the controller missing", static_cast<unsigned>(change.framesMissed));

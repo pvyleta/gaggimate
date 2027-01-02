@@ -1199,22 +1199,22 @@ msgid "Cool the boiler"
 msgstr "冷却锅炉"
 
 #: src/components/BoilerCooling.jsx
-msgid "Cooled to {target} °C."
-msgstr "已冷却到 {target} °C。"
+#~ msgid "Cooled to {target} °C."
+#~ msgstr "已冷却到 {target} °C。"
 
 #: src/components/BoilerCooling.jsx
-msgid "Cooled to {target} °C. The machine is in Standby."
-msgstr "已冷却到 {target} °C。机器处于待机状态。"
+#~ msgid "Cooled to {target} °C. The machine is in Standby."
+#~ msgstr "已冷却到 {target} °C。机器处于待机状态。"
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooled. Close the wand."
 msgstr ""
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooling stopped, tank low. Close the wand."
 msgstr ""
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Cooling stopped. Close the wand."
 msgstr ""
 
@@ -2190,6 +2190,7 @@ msgstr "字段"
 msgid "File export failed."
 msgstr "文件导出失败。"
 
+#: src/components/BoilerCooling.jsx
 #: src/pages/Home/BoilerNotice.jsx
 msgid "Fill the tank to cool the boiler."
 msgstr ""
@@ -3569,10 +3570,10 @@ msgid "Not connected to Wi-Fi"
 msgstr "未连接 Wi-Fi"
 
 #: src/components/BoilerCooling.jsx
-msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
-msgstr "{minutes} 分钟后仍未冷却；请加满水箱后重新开始。"
+#~ msgid "Not cool yet after {minutes} minutes; refill the tank and start again."
+#~ msgstr "{minutes} 分钟后仍未冷却；请加满水箱后重新开始。"
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Not cool yet. Check the tank and start again."
 msgstr ""
 
@@ -5767,7 +5768,7 @@ msgstr "停止回放并恢复图表"
 msgid "Stop when"
 msgstr "停止条件"
 
-#: src/pages/Home/BoilerNotice.jsx
+#: src/components/coolingResultText.js
 msgid "Stopped, not cooling. Check the wand and the tank."
 msgstr ""
 
@@ -5779,7 +5780,6 @@ msgstr "已停止：手动"
 msgid "Stopped: Safety timeout"
 msgstr "已停止：安全超时"
 
-#: src/components/BoilerCooling.jsx
 #: src/components/TubeFill.jsx
 msgid "Stopped. The machine is in Standby."
 msgstr "已停止。机器处于待机状态。"
@@ -6228,6 +6228,7 @@ msgstr "加热器将以全功率运行最多 10 秒。锅炉温度上升几度�
 msgid "The latest update needs a newer version of the app. Install that first."
 msgstr "最新的更新需要更新版本的应用。请先安装新版应用。"
 
+#: src/components/BoilerCooling.jsx
 #: src/components/PumpFlowCalibration/manual/runShot.js
 msgid "The machine did not start the run."
 msgstr "咖啡机未启动本次测试。"

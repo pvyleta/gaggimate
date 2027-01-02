@@ -16,6 +16,7 @@ const STATUS = {
   cp: true,
   cd: true,
   sys: { s: 'ready', m: '', c: 0 },
+  bg: { h: 0, max: 98, s: 0, o: false, c: 0, cs: -1, cr: 0, cg: 0 },
   process: null,
 };
 

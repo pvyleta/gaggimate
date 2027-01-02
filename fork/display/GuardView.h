@@ -20,6 +20,7 @@ struct GuardView {
     float target = 0.0f;         // C, the drink's
     enum class Cooling : uint8_t { NotOffered, Possible, Running, TankLow } cooling = Cooling::NotOffered;
     int32_t coolingSecondsLeft = -1; // -1 unknown
+    float coolingGoal = 0.0f;        // C, where the running or the last cooling ends
     enum class Result : uint8_t { None, Cooled, Stalled, TimedOut, TankLow, Stopped } result = Result::None;
 };
 
@@ -58,6 +59,7 @@ template <class C> GuardView guardView(C *controller) {
     v.target = controller->getTargetTemp();
     v.cooling = static_cast<GuardView::Cooling>(static_cast<uint8_t>(s.cooling));
     v.coolingSecondsLeft = s.coolingSecondsLeft;
+    v.coolingGoal = s.coolingGoal;
     v.result = s.coolingResult <= 5 ? static_cast<GuardView::Result>(s.coolingResult) : GuardView::Result::None;
 #else
     (void)controller;

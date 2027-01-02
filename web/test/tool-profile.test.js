@@ -3,14 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CALIBRATION_PROFILE } from '../src/components/PumpFlowCalibration/profile.js';
-import { coolingProfile } from '../src/utils/boilerCooling.js';
 import { runProfile, setupProfile } from '../src/utils/manualPumpCalibration.js';
 import { leftOverProfile, profileToPutBack, TOOL_PROFILE_IDS } from '../src/utils/toolProfile.js';
 import { tubeFillProfile } from '../src/utils/tubeFill.js';
 
 const state = (status = {}, connected = true) => ({
   connected,
-  status: { selectedProfileId: 'boiler-cooling', process: null, ...status },
+  status: { selectedProfileId: 'tube-fill', process: null, ...status },
 });
 
 test('the module cleans up after the same profiles', () => {
@@ -28,7 +27,6 @@ test('the module cleans up after the same profiles', () => {
 test("every tool's profile counts as left over while nothing runs", () => {
   for (const { id } of [
     CALIBRATION_PROFILE,
-    coolingProfile(),
     setupProfile(1),
     runProfile(9, 30),
     tubeFillProfile(),
@@ -37,7 +35,7 @@ test("every tool's profile counts as left over while nothing runs", () => {
   }
   assert.equal(
     leftOverProfile(state({ process: { a: 0, l: 'Finished' } }), 0),
-    'boiler-cooling',
+    'tube-fill',
     'an ended process',
   );
 });
@@ -45,12 +43,12 @@ test("every tool's profile counts as left over while nothing runs", () => {
 test('nothing is left over with another profile, a process, a run of this page or no connection', () => {
   assert.equal(leftOverProfile(state({ selectedProfileId: 'daily' }), 0), null);
   assert.equal(leftOverProfile(state({ selectedProfileId: null }), 0), null);
-  assert.equal(leftOverProfile(state({ process: { a: 1, l: 'Cool' } }), 0), null);
+  assert.equal(leftOverProfile(state({ process: { a: 1, l: 'Tube fill 1' } }), 0), null);
   assert.equal(leftOverProfile(state(), 1), null);
   assert.equal(leftOverProfile(state({}, false), 0), null);
 });
 
-const tool = { id: 'boiler-cooling', utility: true, favorite: true };
+const tool = { id: 'tube-fill', utility: true, favorite: true };
 const backflush = { id: 'flush', utility: true, favorite: true };
 const plain = { id: 'plain' };
 const daily = { id: 'daily', favorite: true };
@@ -61,7 +59,7 @@ test('the profile from before the run is offered while it exists', () => {
   assert.equal(profileToPutBack(profiles, 'guest'), guest);
   assert.equal(profileToPutBack(profiles, 'flush'), backflush);
   assert.equal(profileToPutBack(profiles, 'deleted'), daily);
-  assert.equal(profileToPutBack(profiles, 'boiler-cooling'), daily, "never a tool's own");
+  assert.equal(profileToPutBack(profiles, 'tube-fill'), daily, "never a tool's own");
 });
 
 test('without it the first favorite is offered, else the first profile, never a utility', () => {

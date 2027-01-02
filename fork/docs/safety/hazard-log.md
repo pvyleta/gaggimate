@@ -55,7 +55,7 @@ first cannot be told: the cutout is a second stop, not one that opens early and 
 | H-01 | Boiler overheats, reading true | Medium | Yes | 170 C cut-off, task watchdog, fail-safe; the cutout and the thermal fuse |
 | H-02 | Boiler overheats, reading wrong but plausible | Medium | Yes | Heater-rise check (ADR 43; in daily use, never made to trip on the machine), the standby timeout, the cutout and the thermal fuse |
 | H-03 | Heater stuck on in hardware | Medium | Yes | Only the cutout, the thermal fuse and the power switch |
-| H-04 | Loads switch on at power-up or reset | Low | The valve, for microseconds to milliseconds, on a BlackPill with an LED on PC13 (assumed); the rest no | Hardware, then the bootloader and each image's first instructions |
+| H-04 | Loads switch on at power-up or reset | Low | The valve, for microseconds to milliseconds, and throughout a flash over a cable, on a BlackPill with an LED on PC13 (assumed); the rest no | Hardware, then the bootloader and each image's first instructions |
 | H-05 | Pump left on when the zero-cross stops | Low | Yes | Zero-cross watchdog (T-71) |
 | H-06 | Pump or valve stuck on in hardware | Low | Yes, rare | Only the power switch and the pump's fuse |
 | H-07 | Outputs left on when the module goes away | Low | Yes | 20 s link-loss stop |
@@ -379,6 +379,7 @@ Was R-16.
   boiler fell below 98 C by itself within a minute.
   A second one, started at 99.4 C, ended by itself after 20 s and 56 ml; the lowest reading was 92.9 C for a target of 93 C.
   A third, from 114 C, ended by itself after 39 s and about 130 ml, at a reading of about 97 C; the lowest was 90.6 C.
+  The web UI's cooling below 50 C has the same limits since #689; until then its page ended it.
 - **Open.** On the machine: a cooling with the knob opened slowly, which ended too early before (#524).
 
 ## Former risk entries

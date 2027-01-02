@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-// When to put the machine back after a pump tool of the web UI (the pump calibrations, Cool the boiler, Tube fill) whose
+// When to put the machine back after a pump tool of the web UI (the pump calibrations, Tube fill) whose
 // page is gone (#513). A tool saves and selects a profile of its own, runs it, and then its page selects Standby and the
 // previous profile and deletes its own. If the page closes during the run, the machine stays in Brew on that profile, with
 // a target of 1 to 30 C.
@@ -13,7 +13,12 @@ namespace tool_run {
 
 // The same ids as TOOL_PROFILE_IDS in web/src/utils/toolProfile.js; web/test/tool-profile.test.js compares the two.
 constexpr const char *PROFILE_IDS[] = {
-    "pump-flow-calibration", "pump-flow-calibration-setup", "pump-flow-calibration-run", "boiler-cooling", "tube-fill",
+    "pump-flow-calibration",
+    "pump-flow-calibration-setup",
+    "pump-flow-calibration-run",
+    "tube-fill",
+    // Up to v1.10.0 the web UI ran the cooling below 50 C on this one: an update may find it still selected.
+    "boiler-cooling",
 };
 
 inline bool isToolProfile(const std::string &id) {
@@ -24,15 +29,15 @@ inline bool isToolProfile(const std::string &id) {
 }
 
 // What a tool's run does, for a display that shows it.
-enum class Tool : uint8_t { None, Calibration, Cooling, TubeFill };
+enum class Tool : uint8_t { None, Calibration, TubeFill };
 
 inline Tool toolOf(const std::string &id) {
     if (!isToolProfile(id))
         return Tool::None;
-    if (id == "boiler-cooling")
-        return Tool::Cooling;
     if (id == "tube-fill")
         return Tool::TubeFill;
+    if (id == "boiler-cooling")
+        return Tool::None; // no tool runs it any more
     return Tool::Calibration;
 }
 
