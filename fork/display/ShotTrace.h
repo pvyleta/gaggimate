@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <display/core/constants.h>
 #include <vector>
 
 // What the wide display keeps of the running shot for its summary and graph (#385): a bounded list of samples. When
@@ -69,6 +70,14 @@ inline float fill(float weight, float targetWeight, float elapsedS, float totalS
     else if (totalS > 0.0f)
         f = elapsedS / totalS;
     return std::min(1.0f, std::max(0.0f, f));
+}
+
+// How long a profile's phase is drawn in its plan. A profile file may hold any number: a negative one, or none at all,
+// counts as 0, and a phase ends at the longest shot, so the plan never holds up the display.
+inline uint32_t planLengthMs(float durationS) {
+    if (!(durationS > 0.0f))
+        return 0;
+    return static_cast<uint32_t>(std::min(durationS * 1000.0f, static_cast<float>(BREW_MAX_DURATION_MS)));
 }
 
 // The brew ratio, 1:N, as the summary shows it; 0 when the dose is unknown.

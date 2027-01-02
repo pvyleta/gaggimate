@@ -155,14 +155,25 @@ bool DrinkStore::write(const std::vector<drinks::Drink> &list, const std::string
     for (const auto &d : list)
         toJson(d, arr.add<JsonObject>());
     doc["selected"] = selectedId.c_str();
-    // Write a temp file and rename it over the old one, as ProfileManager does, so a failed write never truncates it.
+    // Write a temp file and rename it over the old one, so a failed write never touches the saved list. The stored size is
+    // read back: on a full flash the write comes up short only once the file is closed, which reports nothing. The wide
+    // display keeps its files in LittleFS, where a rename replaces the old file.
     const String tmp = _path + ".tmp";
+    const size_t length = measureJson(doc);
     File file = _fs->open(tmp, "w");
     if (!file)
         return false;
-    bool ok = serializeJson(doc, file) > 0;
+    bool ok = serializeJson(doc, file) == length;
     file.close();
-    return ok && (_fs->rename(tmp, _path) || (_fs->remove(_path) && _fs->rename(tmp, _path)));
+    if (ok) {
+        File stored = _fs->open(tmp, "r");
+        ok = stored && stored.size() == length;
+        stored.close();
+    }
+    if (ok && _fs->rename(tmp, _path))
+        return true;
+    _fs->remove(tmp);
+    return false;
 }
 
 void DrinkStore::seed(bool persist) {
