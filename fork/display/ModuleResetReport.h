@@ -58,11 +58,11 @@ inline const char *moduleResetReasonName(int reason) {
 inline const char *moduleCrashCauseName(uint32_t cause) {
     switch (cause) {
     case 0:
-        return " (illegal instruction)"; // abort() and a failed assert too
+        return " (illegal instruction)";
     case 28:
         return " (read of a bad address)";
     case 29:
-        return " (write to a bad address)";
+        return " (abort or write to a bad address)"; // panic_abort() stops the chip with a write to address 0
     case 64 + 1:
         return " (stack overflow)"; // a debug exception: these builds set no watchpoint but the one at each stack's end
     case 64 + 5:

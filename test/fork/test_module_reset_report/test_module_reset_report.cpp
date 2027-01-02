@@ -55,6 +55,7 @@ void test_a_core_dump_with_its_summary() {
 
 void test_the_cause_is_named_or_only_numbered() {
     TEST_ASSERT_EQUAL_STRING(" (stack overflow)", gm::moduleCrashCauseName(65));
+    TEST_ASSERT_EQUAL_STRING(" (abort or write to a bad address)", gm::moduleCrashCauseName(29));
     TEST_ASSERT_EQUAL_STRING(" (interrupt watchdog)", gm::moduleCrashCauseName(69));
     TEST_ASSERT_EQUAL_STRING("", gm::moduleCrashCauseName(9));
 }
