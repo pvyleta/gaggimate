@@ -16,8 +16,9 @@ showed is in the [lab notebook](lab-notebook/README.md) by date.
   steam, a drink that goes from its shot to steam, and updates over Wi-Fi passed on the machine by 2026-12-31
   ([lab notebook](lab-notebook/2026-12-31.md)).
 - The last release is `v1.10.0-mateuino2` (2026-12-13), which the BlackPill and the module ran before. It has no image for
-  the wide display. It is the first release with the heater-rise check on (ADR 43). It went on both boards on 2026-12-13 (UNVERIFIED: from the install's
-  report and the same test plan; [lab notebook, 2026-12-24](lab-notebook/2026-12-24.md)).
+  the wide display. It is the first release with the heater-rise check on (ADR 43). It went on both boards on 2026-12-13
+  (UNVERIFIED: from the install's report and the test plan in
+  [#380](https://github.com/pvyleta/gaggimate/issues/380#issuecomment-8012432426); [lab notebook, 2026-12-24](lab-notebook/2026-12-24.md)).
 - No release has what `master` gained after `mateuino2`, the wide display's firmware included
   ([#375](https://github.com/pvyleta/gaggimate/issues/375)).
 - The BlackPill has bootloader v3, flashed over the ST-Link on 2026-12-11
