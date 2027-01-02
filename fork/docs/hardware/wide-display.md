@@ -1,8 +1,9 @@
 # The wide touch display (LilyGo H681)
 
-The LilyGo T-Display-S3 AMOLED 1.91" with touch, which takes the headless module's place on J1
-([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)): its pins, wiring and power. Not connected to the
-machine yet ([#374](https://github.com/pvyleta/gaggimate/issues/374)); until then the machine runs [the module](module.md).
+The LilyGo T-Display-S3 AMOLED 1.91" with touch, which has the headless module's place on J1
+([ADR 47](../adr/0047-a-wide-touch-display-replaces-the-module.md)): its pins, wiring and power. On the owner's
+machine since 2026-12-26 ([lab notebook](../lab-notebook/2026-12-31.md)); before that the machine ran
+[the module](module.md).
 
 ## 1. What it is
 
@@ -31,8 +32,8 @@ Everything J1 needs is at one end of one pin row, on the side marked `10` to `16
 - The SD card reader is not used: this build keeps profiles and shot history in the display's flash.
 
 The board labels are from LilyGo's picture of the version without touch, the nets from the touch version's schematic
-(V1.0, 2023-11-20) (VERIFIED in the documents, not on the owner's board). Before wiring J1, with the display on a PC's USB
-alone, measure about 5 V between `VSYS` and `G`.
+(V1.0, 2023-11-20) (VERIFIED in the documents). Wired this way, the owner's display runs on the
+machine (BENCH). Before wiring J1, with the display on a PC's USB alone, measure about 5 V between `VSYS` and `G`.
 
 ## 3. Pins
 
@@ -112,7 +113,8 @@ The way back is the module: move the four wires over again, with the machine unp
 3. Set the machine up as [mains-test-rules.md](../safety/mains-test-rules.md) says, then power it.
 4. The display links to the controller, and the web UI shows the controller's log and the versions of both boards.
 5. With the pump and heater at rest, touch the glass with a wet finger and wipe it with a cloth: nothing may start
-   ([#441](https://github.com/pvyleta/gaggimate/issues/441)). Drop water on the glass: Stop still works during a flush.
+   ([#441](https://github.com/pvyleta/gaggimate/issues/441)). The owner skipped this on 2026-12-28.
+   Drop water on the glass: Stop still works during a flush.
 6. One flush, one shot stopped by hand, one drink with steam after it.
 7. An update over Wi-Fi.
 

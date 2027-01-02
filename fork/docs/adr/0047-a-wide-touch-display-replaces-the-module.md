@@ -42,7 +42,8 @@ command-line build. Temperature and pressure show as vertical bars on the two si
 ## Consequences
 
 - The work is split into the sub-issues of #369: the simulator, the layout, the env and driver, the bench bring-up and the
-  release. Until the release, the machine keeps the headless module and its builds.
+  release. Until the release, the machine keeps the headless module and its builds. (2026-12-26: the display went
+  on the machine before the release, [#374](https://github.com/pvyleta/gaggimate/issues/374).)
 - The wide display gets its own env; the stock envs and `display-headless-n16r8` build as before.
 - An upstream merge that changes the UI project also needs the change in the wide project. A check that the two projects
   name the same widgets would catch a miss.
