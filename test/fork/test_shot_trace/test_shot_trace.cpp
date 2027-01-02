@@ -1,4 +1,5 @@
 #include <ShotTrace.h>
+#include <cmath>
 #include <unity.h>
 
 using namespace shot_trace;
@@ -57,6 +58,15 @@ void test_ratio_needs_a_dose() {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, ratio(36.0f, 0.0f));
 }
 
+void test_a_phase_length_out_of_range_is_bounded() {
+    TEST_ASSERT_EQUAL_UINT32(1500, planLengthMs(1.5f));
+    TEST_ASSERT_EQUAL_UINT32(0, planLengthMs(0.0f));
+    TEST_ASSERT_EQUAL_UINT32(0, planLengthMs(-0.01f));
+    TEST_ASSERT_EQUAL_UINT32(0, planLengthMs(NAN));
+    TEST_ASSERT_EQUAL_UINT32(BREW_MAX_DURATION_MS, planLengthMs(1e9f));
+    TEST_ASSERT_EQUAL_UINT32(BREW_MAX_DURATION_MS, planLengthMs(INFINITY));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_samples_closer_than_the_spacing_only_update_the_weight);
@@ -64,5 +74,6 @@ int main() {
     RUN_TEST(test_peak_pressure_counts_every_reading);
     RUN_TEST(test_fill_follows_the_weight_else_the_time);
     RUN_TEST(test_ratio_needs_a_dose);
+    RUN_TEST(test_a_phase_length_out_of_range_is_bounded);
     return UNITY_END();
 }
