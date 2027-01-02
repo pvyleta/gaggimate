@@ -111,8 +111,8 @@ previous one (`gm_uart_log::TextTracker`) and appended.
 The module adds lines of its own to the stream, in the controller's format with the module's clock:
 `[<ms>][I][module] <text>`. They are:
 
-- at start, `controller log over J1, <n> bytes kept`, and why the module last restarted, with a core dump's size, task and
-  program counter if one is in flash (`ModuleResetReport.h`; `gm.py coredump` downloads the dump);
+- at start, `controller log over J1, <n> bytes kept`, and why the module last restarted, with a core dump's size, task,
+  program counter and cause if one is in flash (`ModuleResetReport.h`; `gm.py coredump` downloads the dump);
 - `link up` and `link down`;
 - `<n> log frames from the controller missing` when the sequence has a gap, and `controller dropped <n> log lines (its
   ring was full)` when the controller's lost count goes up;
